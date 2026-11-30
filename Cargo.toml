@@ -1,6 +1,7 @@
 [workspace]
 members = [
     "programs/solquest",
+    "programs/liquidity_vault",
     "crates/solquest-cli"
 ]
 resolver = "2"

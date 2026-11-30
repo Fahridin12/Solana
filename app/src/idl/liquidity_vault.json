@@ -1,0 +1,176 @@
+{
+  "version": "0.1.0",
+  "name": "liquidity_vault",
+  "instructions": [
+    {
+      "name": "createVault",
+      "accounts": [
+        { "name": "vault", "isMut": true, "isSigner": false },
+        { "name": "vaultAuthority", "isMut": false, "isSigner": false },
+        { "name": "tokenAMint", "isMut": false, "isSigner": false },
+        { "name": "tokenBMint", "isMut": false, "isSigner": false },
+        { "name": "shareMint", "isMut": true, "isSigner": true },
+        { "name": "vaultTokenA", "isMut": true, "isSigner": true },
+        { "name": "vaultTokenB", "isMut": true, "isSigner": true },
+        { "name": "admin", "isMut": true, "isSigner": true },
+        { "name": "systemProgram", "isMut": false, "isSigner": false },
+        { "name": "tokenProgram", "isMut": false, "isSigner": false },
+        { "name": "rent", "isMut": false, "isSigner": false }
+      ],
+      "args": []
+    },
+    {
+      "name": "openPosition",
+      "accounts": [
+        { "name": "userCard", "isMut": true, "isSigner": false },
+        { "name": "vault", "isMut": false, "isSigner": false },
+        { "name": "user", "isMut": true, "isSigner": true },
+        { "name": "systemProgram", "isMut": false, "isSigner": false }
+      ],
+      "args": []
+    },
+    {
+      "name": "deposit",
+      "accounts": [
+        { "name": "vault", "isMut": true, "isSigner": false },
+        { "name": "vaultAuthority", "isMut": false, "isSigner": false },
+        { "name": "userCard", "isMut": true, "isSigner": false },
+        { "name": "userTokenA", "isMut": true, "isSigner": false },
+        { "name": "vaultTokenA", "isMut": true, "isSigner": false },
+        { "name": "shareMint", "isMut": true, "isSigner": false },
+        { "name": "userShareAccount", "isMut": true, "isSigner": false },
+        { "name": "user", "isMut": false, "isSigner": true },
+        { "name": "tokenProgram", "isMut": false, "isSigner": false }
+      ],
+      "args": [
+        { "name": "amount", "type": "u64" }
+      ]
+    },
+    {
+      "name": "withdraw",
+      "accounts": [
+        { "name": "vault", "isMut": true, "isSigner": false },
+        { "name": "vaultAuthority", "isMut": false, "isSigner": false },
+        { "name": "userCard", "isMut": true, "isSigner": false },
+        { "name": "userTokenA", "isMut": true, "isSigner": false },
+        { "name": "vaultTokenA", "isMut": true, "isSigner": false },
+        { "name": "shareMint", "isMut": true, "isSigner": false },
+        { "name": "userShareAccount", "isMut": true, "isSigner": false },
+        { "name": "user", "isMut": false, "isSigner": true },
+        { "name": "tokenProgram", "isMut": false, "isSigner": false }
+      ],
+      "args": [
+        { "name": "shares", "type": "u64" }
+      ]
+    },
+    {
+      "name": "swapTokens",
+      "accounts": [
+        { "name": "vault", "isMut": true, "isSigner": false },
+        { "name": "vaultAuthority", "isMut": false, "isSigner": false },
+        { "name": "vaultSourceAccount", "isMut": true, "isSigner": false },
+        { "name": "vaultDestAccount", "isMut": true, "isSigner": false },
+        { "name": "poolSourceAccount", "isMut": true, "isSigner": false },
+        { "name": "poolDestAccount", "isMut": true, "isSigner": false },
+        { "name": "admin", "isMut": false, "isSigner": true },
+        { "name": "tokenProgram", "isMut": false, "isSigner": false }
+      ],
+      "args": [
+        { "name": "amountIn", "type": "u64" },
+        { "name": "minAmountOut", "type": "u64" }
+      ]
+    },
+    {
+      "name": "openClmmPosition",
+      "accounts": [
+        { "name": "vault", "isMut": true, "isSigner": false },
+        { "name": "vaultAuthority", "isMut": false, "isSigner": false },
+        { "name": "vaultTokenA", "isMut": true, "isSigner": false },
+        { "name": "vaultTokenB", "isMut": true, "isSigner": false },
+        { "name": "poolTokenAVault", "isMut": true, "isSigner": false },
+        { "name": "poolTokenBVault", "isMut": true, "isSigner": false },
+        { "name": "positionNftMint", "isMut": false, "isSigner": false },
+        { "name": "admin", "isMut": false, "isSigner": true },
+        { "name": "tokenProgram", "isMut": false, "isSigner": false }
+      ],
+      "args": [
+        { "name": "tickLower", "type": "i32" },
+        { "name": "tickUpper", "type": "i32" },
+        { "name": "amountA", "type": "u64" },
+        { "name": "amountB", "type": "u64" }
+      ]
+    },
+    {
+      "name": "collectFees",
+      "accounts": [
+        { "name": "vault", "isMut": true, "isSigner": false },
+        { "name": "vaultAuthority", "isMut": false, "isSigner": false },
+        { "name": "vaultTokenA", "isMut": true, "isSigner": false },
+        { "name": "poolFeeVaultA", "isMut": true, "isSigner": false },
+        { "name": "admin", "isMut": false, "isSigner": true },
+        { "name": "tokenProgram", "isMut": false, "isSigner": false }
+      ],
+      "args": [
+        { "name": "feeAmount", "type": "u64" }
+      ]
+    },
+    {
+      "name": "closeClmmPosition",
+      "accounts": [
+        { "name": "vault", "isMut": true, "isSigner": false },
+        { "name": "vaultAuthority", "isMut": false, "isSigner": false },
+        { "name": "vaultTokenA", "isMut": true, "isSigner": false },
+        { "name": "vaultTokenB", "isMut": true, "isSigner": false },
+        { "name": "poolTokenAVault", "isMut": true, "isSigner": false },
+        { "name": "poolTokenBVault", "isMut": true, "isSigner": false },
+        { "name": "admin", "isMut": false, "isSigner": true },
+        { "name": "tokenProgram", "isMut": false, "isSigner": false }
+      ],
+      "args": [
+        { "name": "returnedAmountA", "type": "u64" },
+        { "name": "returnedAmountB", "type": "u64" },
+        { "name": "minAmountA", "type": "u64" },
+        { "name": "minAmountB", "type": "u64" }
+      ]
+    }
+  ],
+  "accounts": [
+    {
+      "name": "VaultState",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          { "name": "admin", "type": "publicKey" },
+          { "name": "tokenAMint", "type": "publicKey" },
+          { "name": "tokenBMint", "type": "publicKey" },
+          { "name": "shareMint", "type": "publicKey" },
+          { "name": "vaultTokenA", "type": "publicKey" },
+          { "name": "vaultTokenB", "type": "publicKey" },
+          { "name": "totalVaultTokens", "type": "u64" },
+          { "name": "totalShares", "type": "u64" },
+          { "name": "inClmmPosition", "type": "bool" },
+          { "name": "tickLower", "type": "i32" },
+          { "name": "tickUpper", "type": "i32" },
+          { "name": "positionNftMint", "type": "publicKey" },
+          { "name": "totalFeesEarned", "type": "u64" },
+          { "name": "bump", "type": "u8" },
+          { "name": "vaultAuthBump", "type": "u8" }
+        ]
+      }
+    },
+    {
+      "name": "UserCard",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          { "name": "user", "type": "publicKey" },
+          { "name": "vault", "type": "publicKey" },
+          { "name": "depositedAmount", "type": "u64" },
+          { "name": "shares", "type": "u64" },
+          { "name": "lastDepositTimestamp", "type": "i64" },
+          { "name": "bump", "type": "u8" }
+        ]
+      }
+    }
+  ]
+}

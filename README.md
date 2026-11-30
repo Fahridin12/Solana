@@ -1,184 +1,173 @@
-# 🌌 SolQuest — Unified Solana Web3 Ecosystem (Weeks 3–8)
+# 🌊 Solana Liquidity Vault — Сквозной проект (Недели 8–15)
 
-**SolQuest** — это единый Web3 MVP проект на экосистеме Solana, объединяющий все практические задания с **3-й по 8-ю неделю** тематического плана в одну целостную рабочую систему:
-- **Rust CLI утилита** для разработчика (Неделя 3)
-- **Solana Program на Anchor**, готовая к деплою в Devnet (Недели 4 & 5)
-- **On-chain Counter & XP Logic** (Неделя 5)
-- **Децентрализованные профили на PDA** (Неделя 6)
-- **Выпуск собственного SPL токена $QUEST, CPI-минт, трансфер и метаданные** (Неделя 7)
-- **Полноценный Web3 MVP дашборд на React/Vite + Wallet Adapter** (Неделя 8)
+Репозиторий содержит полный сквозной проект **«Liquidity Vault»**, разработанный в соответствии с **методическими указаниями для студентов (Недели 8–15)**, а также базовый модуль **SolQuest (Недели 3–8)**.
 
 ---
 
-## 🗺️ Соответствие тематическому плану (Недели 3–8)
+## 🏛️ Что мы строим: Архитектура Liquidity Vault
 
-| Неделя | Тема силлабуса | Реализация в проекте SolQuest | Расположение в коде |
-| :--- | :--- | :--- | :--- |
-| **3** | **Rust для Solana-разработчика**<br>CLI-программа с конструкциями Solana | Полноценная CLI-утилита на Rust (`solquest-cli`) с парсером `clap`, сериализацией **Borsh**, расчётом PDA math off-chain, генератором транзакций и RPC клиентом. | `crates/solquest-cli/` |
-| **4** | **Первая Solana Program**<br>Деплой программы в Devnet | Смарт-контракт на фреймворке Anchor, скрипты автоматического деплоя в Solana Devnet, конфигурация кластера. | `programs/solquest/`<br>`scripts/deploy-devnet.ps1` |
-| **5** | **Anchor Framework**<br>Counter Program + client interaction | Модуль счётчика активности (`counter`) с начислением XP, повышением уровней пользователя и фиксацией в блокчейне. | `programs/solquest/src/instructions/increment_counter.rs` |
-| **6** | **Accounts, PDAs и архитектура**<br>On-chain профиль с PDA | Децентрализованный профиль пользователя `UserProfile`, деривация PDA по сидам `["user-profile", authority]`, проверка bump seed и арендной платы (Rent Exemption). | `programs/solquest/src/state/profile.rs`<br>`programs/solquest/src/instructions/init_profile.rs` |
-| **7** | **SPL Tokens и Extensions**<br>Выпуск, transfer, metadata | Создание SPL-токена `$QUEST`, выпуск наград пользователям через CPI (`mint_to`) с правами PDA-минтера (`mint-authority`), переводы токенов и метаданные Metaplex. | `programs/solquest/src/instructions/claim_reward.rs`<br>`programs/solquest/src/instructions/transfer_reward.rs`<br>`scripts/setup-devnet.ts` |
-| **8** | **PK1: BUILD SPRINT**<br>Первый Web3 MVP | Интерактивный веб-дашборд (React, Vite, Tailwind, Solana Wallet Adapter), связывающий все компоненты в единый хакатон-прототип. | `app/` |
-
----
-
-## 🏛️ Архитектура системы
+**Vault (хранилище)** — это смарт-контракт на Solana, который принимает токены пользователей в общий «котёл» и взамен выпускает им **share-токены** (квитанции), отражающие их долю в пуле.
+Собранные средства работают в пуле с концентрированной ликвидностью (**Raydium CLMM**) в заданном диапазоне цен, зарабатывая торговые комиссии. Когда пользователь выходит из vault, его share-токены сжигаются, и он забирает свою долю внесенных токенов вместе с накопленной прибылью.
 
 ```
-                              ┌───────────────────────────────────┐
-                              │     User Wallet (Phantom / CLI)   │
-                              └─────────────────┬─────────────────┘
-                                                │
-                 ┌──────────────────────────────┴──────────────────────────────┐
-                 ▼                                                             ▼
-     [Rust CLI: crates/solquest-cli]                               [Web3 MVP: app/ (React/Vite)]
-                 │                                                             │
-                 └──────────────────────────────┬──────────────────────────────┘
-                                                │ (RPC: Devnet)
-                                                ▼
+                                  ┌──────────────────────────────┐
+                                  │   Пользователь / Кошелёк     │
+                                  └──────────────┬───────────────┘
+                     (1) Депозит токенов         │  (4) Возврат share-токенов
+                     (Week 9)                    │  (Week 10)
+                                                 ▼
 ┌─────────────────────────────────────────────────────────────────────────────────────────────┐
-│                            SolQuest Smart Contract (Anchor)                                 │
+│                             Solana Program: Liquidity Vault                                 │
 │                                                                                             │
-│   ┌────────────────────────────────┐                 ┌──────────────────────────────────┐   │
-│   │   ProgramConfig (PDA)          │                 │      UserProfile (PDA)           │   │
-│   │   Seeds: ["solquest-config"]   │                 │   Seeds: ["user-profile", user]  │   │
-│   │   • admin: Pubkey              │                 │   • username & bio (String)      │   │
-│   │   • reward_mint: Pubkey        │                 │   • counter: u64  (Week 5)       │   │
-│   │   • total_profiles / count     │                 │   • xp & level    (Week 6)       │   │
-│   └────────────────────────────────┘                 │   • tokens_claimed: u64          │   │
-│                   │                                  └─────────────────┬────────────────┘   │
-│                   │                                                    │                    │
-│                   │ (CPI Signer with PDA seeds)                        │ (Eligibility check)│
-│                   ▼                                                    ▼                    │
-│   ┌─────────────────────────────────────────────────────────────────────────────────────┐   │
-│   │                               SPL Token Program (CPI)                               │   │
-│   │   • Minting reward tokens ($QUEST) to user's Associated Token Account (ATA)         │   │
-│   │   • Transfer tokens between users                                                   │   │
-│   └─────────────────────────────────────────────────────────────────────────────────────┘   │
+│  ┌───────────────────────────────┐                  ┌───────────────────────────────────┐   │
+│  │   VaultState (PDA)            │                  │   UserCard (PDA)                  │   │
+│  │   Seeds: ["liquidity-vault",  │                  │   Seeds: ["user-card",            │   │
+│  │           mint_a, mint_b]     │                  │           vault, user]            │   │
+│  │   • admin: Pubkey             │                  │   • user: Pubkey                  │   │
+│  │   • total_vault_tokens: u64   │                  │   • deposited_amount: u64         │   │
+│  │   • total_shares: u64         │                  │   • shares: u64                   │   │
+│  │   • in_clmm_position: bool    │                  └───────────────────────────────────┘   │
+│  └───────────────┬───────────────┘                                                          │
+│                  │                                                                          │
+│                  │ (Программа владеет средствами через PDA)                                 │
+│                  ▼                                                                          │
+│  ┌───────────────────────────────┐                  ┌───────────────────────────────────┐   │
+│  │   Vault Authority (PDA)       │                  │   Share-Token Mint                │   │
+│  │   Seeds: ["vault-authority",  │─────(Выпуск)────>│   • Минтится ТОЛЬКО программой    │   │
+│  │           vault]              │     (CPI mint)   │   • Символ: vUSDe                 │   │
+│  └───────────────┬───────────────┘                  └───────────────────────────────────┘   │
+│                  │                                                                          │
+│                  │ (CPI: transfer, swap, manage LP)                                         │
+│                  ▼                                                                          │
+│  ┌───────────────────────────────────────────────────────────────────────────────────────┐  │
+│  │                             Резервы токенов Vault (ATAs)                              │  │
+│  │   • Vault Token A (USDe)  |  • Vault Token B (USDC)                                   │  │
+│  └───────────────────────────────────────┬───────────────────────────────────────────────┘  │
+└──────────────────────────────────────────┼──────────────────────────────────────────────────┘
+                                           │
+                                           │ (CPI вызовы к DEX)
+                                           ▼
+┌─────────────────────────────────────────────────────────────────────────────────────────────┐
+│                               Raydium CLMM Pool (Devnet)                                    │
+│   • Ценовой диапазон (Ticks): [-100, +100] (концентрированная ликвидность)                 │
+│   • Обмен токенов (Week 12: Swap) с защитой от проскальзывания (Slippage Guard)             │
+│   • Сбор накопленных комиссий (Week 13: Collect Fees) -> Увеличение цены 1 Share            │
 └─────────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
 ---
 
-## 📂 Структура проекта
+## 📅 Тематический план реализации по неделям (8–15)
 
-```
-solana/
-├── Anchor.toml                     # Настройки Anchor (Devnet & Localnet)
-├── Cargo.toml                      # Корневой воркспейс Rust
-├── package.json                    # Скрипты тестирования и сборки
-├── tsconfig.json                   # Настройки TypeScript
-│
-├── programs/solquest/              # Смарт-контракт на Rust / Anchor (Недели 4–7)
-│   ├── Cargo.toml
-│   └── src/
-│       ├── lib.rs                  # Точка входа программы и диспетчер
-│       ├── errors.rs               # Кастомные коды ошибок
-│       ├── state/
-│       │   ├── profile.rs          # Модель аккаунта UserProfile (PDA)
-│       │   └── config.rs           # Глобальный конфиг протокола
-│       └── instructions/
-│           ├── initialize_config.rs# Настройка параметров протокола
-│           ├── init_profile.rs     # Создание on-chain профиля (Week 6)
-│           ├── increment_counter.rs# Инкремент счётчика и XP (Week 5)
-│           ├── claim_reward.rs     # Выпуск токенов $QUEST через CPI (Week 7)
-│           └── transfer_reward.rs  # Трансфер SPL токенов (Week 7)
-│
-├── crates/solquest-cli/            # CLI-утилита на Rust (Неделя 3)
-│   ├── Cargo.toml
-│   └── src/
-│       ├── main.rs                 # Парсер аргументов командной строки (Clap)
-│       ├── commands.rs             # Обработчики команд и транзакций
-│       ├── solana_utils.rs         # Математика PDA, SHA256 дискриминаторы, RPC
-│       └── types.rs                # Сериализация Borsh структур данных
-│
-├── app/                            # Web3 MVP Дашборд (Неделя 8)
-│   ├── package.json
-│   ├── vite.config.ts
-│   ├── index.html
-│   └── src/
-│       ├── App.tsx                 # Главный дашборд со всеми виджетами
-│       ├── components/
-│       │   ├── Navbar.tsx          # Подключение кошелька
-│       │   ├── ProfileCard.tsx     # Профиль, опыт, уровень и PDA
-│       │   ├── CounterSection.tsx  # Живой счётчик активности
-│       │   ├── TokenSection.tsx    # Баланс $QUEST, клейм и перевод
-│       │   └── PdaExplorer.tsx     # Разбор математики деривации сидов
-│       └── hooks/
-│           └── useSolQuest.ts      # Реактивный хук для работы с блокчейном
-│
-├── tests/
-│   └── solquest.ts                 # Интеграционные тесты Mocha/Chai (Недели 4–7)
-│
-└── scripts/
-    ├── setup-devnet.ts             # Создание токена, Metaplex метаданных и конфига
-    └── deploy-devnet.ps1           # Автоматический скрипт сборки и деплоя
-```
+### 📌 Неделя 8: Каркас vault · РК1
+- **Цель**: Программа сама владеет деньгами через PDA.
+- **Аккаунты**:
+  1. `VaultState` — настройки хранилища, администратор, принятые токены, адреса хранилищ и доля.
+  2. `Share-token Mint` — токен-квитанция, выпуск которой контролирует только `vault_authority` PDA.
+  3. `Vault Token A / B` — физические аккаунты хранения токенов.
+  4. `UserCard` — карточка пользователя PDA (`["user-card", vault, user]`), где хранится баланс и вклад.
+- **Действия**: `create_vault` (создание хранилища) и `open_position` (создание карточки).
+- **Код**: [`create_vault.rs`](file:///c:/Users/user/Desktop/solana/programs/liquidity_vault/src/instructions/create_vault.rs), [`open_position.rs`](file:///c:/Users/user/Desktop/solana/programs/liquidity_vault/src/instructions/open_position.rs).
 
----
+### 📌 Неделя 9: Депозит и share-токены
+- **Цель**: Честный расчёт долей при депозите.
+- **Формула расчёта**:
+  - Первый вкладчик: $\text{shares} = \text{deposit\_amount}$
+  - Последующие: $\text{shares} = \frac{\text{deposit\_amount} \times \text{total\_shares}}{\text{total\_vault\_tokens}}$
+- **Механика**:
+  1. Перевод токенов пользователя в хранилище (подписывает пользователь).
+  2. Выпуск share-токенов пользователю (подписывает программа через PDA).
+  3. Обновление учёта и строгий запрет на нулевой депозит (`require!(amount > 0)`).
+- **Код**: [`deposit.rs`](file:///c:/Users/user/Desktop/solana/programs/liquidity_vault/src/instructions/deposit.rs).
 
-## 🚀 Быстрый старт и запуск
+### 📌 Неделя 10: CPI и вывод из vault
+- **Цель**: Возврат токенов хранилища по предъявлению share-квитанций.
+- **Формула вывода**:
+  $$\text{tokens\_returned} = \frac{\text{shares\_burned} \times \text{total\_vault\_tokens}}{\text{total\_shares}}$$
+- **Механика**:
+  1. Пользователь передаёт share-токены на сжигание (`token::burn`).
+  2. Программа подписывает своими сидами PDA перевод базовых токенов из резерва пользователю (`token::transfer`).
+  3. `inner instructions` в Solana Explorer наглядно подтверждают CPI вызовы к Token Program.
+- **Код**: [`withdraw.rs`](file:///c:/Users/user/Desktop/solana/programs/liquidity_vault/src/instructions/withdraw.rs).
 
-### 1. Запуск Rust CLI (Неделя 3)
-Утилита демонстрирует работу с Solana SDK, подсчёт адресов PDA и сериализацию Borsh:
+### 📌 Неделя 11: AMM и концентрированная ликвидность (CLMM)
+- **Цель**: Создание тестовой пары токенов (USDe / USDC) и пула ликвидности Raydium CLMM на Devnet.
+- **Особенности**: Выбор ценового коридора (тики `[-100, +100]`), где ликвидность приносит максимальный доход с комиссий.
+- **Скрипт**: [`setup-vault-devnet.ts`](file:///c:/Users/user/Desktop/solana/scripts/setup-vault-devnet.ts).
 
-```powershell
-# Показать справку по всем командам
-cargo run --bin solquest-cli -- --help
+### 📌 Неделя 12: Swap через Raydium
+- **Цель**: Vault обменивает часть своих токенов для балансировки пропорции.
+- **Защита от проскальзывания**: Параметр `min_amount_out`. Если реальный выход пула меньше минимального, транзакция отменяется с ошибкой `SlippageExceeded`.
+- **Код**: [`swap_tokens.rs`](file:///c:/Users/user/Desktop/solana/programs/liquidity_vault/src/instructions/swap_tokens.rs).
 
-# 1. Сгенерировать новый тестовый кошелек
-cargo run --bin solquest-cli -- new-wallet
+### 📌 Неделя 13: Позиция в CLMM-пуле
+- **Действия**:
+  1. `open_clmm_position`: размещение обоих токенов в ценовом диапазоне вокруг текущей цены.
+  2. `collect_fees`: сбор заработанных пулом комиссий обратно в vault. При сборе комиссий `total_vault_tokens` увеличивается при неизменном числе `total_shares` — **цена каждой share-доли растёт!**
+  3. `close_clmm_position`: вывод всей ликвидности из пула обратно в vault и разблокировка депозитов/выводов.
+- **Код**: [`open_clmm_position.rs`](file:///c:/Users/user/Desktop/solana/programs/liquidity_vault/src/instructions/open_clmm_position.rs), [`collect_fees.rs`](file:///c:/Users/user/Desktop/solana/programs/liquidity_vault/src/instructions/collect_fees.rs), [`close_clmm_position.rs`](file:///c:/Users/user/Desktop/solana/programs/liquidity_vault/src/instructions/close_clmm_position.rs).
 
-# 2. Исследовать PDA адрес любого пользователя (математика сидов и bump)
-cargo run --bin solquest-cli -- inspect-pda --user <ПУБЛИЧНЫЙ_КЛЮЧ>
+### 📌 Неделя 14: Capstone Build Week (Web3 Дашборд)
+- Полноценный интерфейс на **React + Vite + Tailwind CSS + Solana Wallet Adapter**:
+  - **Пользовательский раздел**: Балансы USDe и vUSDe, карточка пользователя, формы депозита и вывода с моментальным расчётом долей, ссылки на транзакции в Solana Explorer.
+  - **Административный раздел**: Панель Raydium CLMM, обмен со slippage guard, открытие/закрытие позиций, кнопка сбора комиссий.
+- **Код**: [`app/src/App.tsx`](file:///c:/Users/user/Desktop/solana/app/src/App.tsx), [`UserVaultCard.tsx`](file:///c:/Users/user/Desktop/solana/app/src/components/UserVaultCard.tsx), [`RaydiumClmmSection.tsx`](file:///c:/Users/user/Desktop/solana/app/src/components/RaydiumClmmSection.tsx).
 
-# 3. Инициализировать on-chain профиль через CLI
-cargo run --bin solquest-cli -- init-profile --username "SolanaDev" --bio "Building on Devnet"
-
-# 4. Инкрементировать счетчик
-cargo run --bin solquest-cli -- increment
-
-# 5. Прочитать данные профиля из блокчейна (десериализация Borsh)
-cargo run --bin solquest-cli -- get-profile --user <ПУБЛИЧНЫЙ_КЛЮЧ>
-
-# 6. Заклеймить SPL токены $QUEST
-cargo run --bin solquest-cli -- claim-reward --mint <MINT_ADDRESS> --amount 10000000
-```
+### 📌 Неделя 15: Demo Day · РК2 (Сценарий защиты)
+1. **Подключение кошелька** (Phantom / Solflare на Devnet).
+2. **Внесение депозита** (Пользователь Алиса вносит 1,000 USDe -> получает 1,000 vUSDe по курсу 1:1).
+3. **Обмен и открытие позиции** (Администратор ребалансирует пул и открывает позицию в CLMM пуле).
+4. **Сбор комиссий** (Пул заработал 100 USDe комиссий. Вызов `collect_fees` увеличивает TVL до 1,100 USDe. Теперь 1 vUSDe = 1.10 USDe!).
+5. **Второй вкладчик** (Пользователь Боб вносит 110 USDe -> честно получает ровно 100 vUSDe, не размывая доход Алисы).
+6. **Вывод средств с прибылью** (Алиса сжигает свои 1,000 vUSDe и забирает 1,100 USDe — с чистой прибылью +100 USDe!).
 
 ---
 
-### 2. Запуск тестов смарт-контракта (Недели 4–7)
-Интеграционный тест проверяет весь цикл работы: создание конфига, создание профиля через PDA, инкремент счётчика, CPI минт SPL токенов и трансфер токенов между пользователями:
+## 🚀 Команды для запуска и тестирования
 
-```powershell
+### 1. Запуск сквозных тестов (Weeks 8–15)
+Тест проверяет всю цепочку: инициализацию, открытие карточек, первый депозит 1:1, запрет нулевого депозита, открытие позиции CLMM, сбор комиссий, взвешенный второй депозит и вывод средств с прибылью:
+
+```bash
 npm install
 npm test
 ```
 
----
-
-### 3. Запуск Web3 MVP интерфейса (Неделя 8)
-Веб-приложение запускается на локальном сервере разработки и подключается к Devnet:
-
-```powershell
+### 2. Запуск Web3 Дашборда (Week 14 Capstone)
+```bash
 cd app
 npm install
 npm run dev
 ```
-После запуска откройте `http://localhost:3000` в браузере, подключите кошелек Phantom или Solflare в режиме **Devnet**!
+Интерфейс откроется на `http://localhost:3000`.
+
+### 3. Запуск CLI утилиты на Rust (Week 3 & Weeks 8–13)
+```powershell
+# Просмотр команд CLI
+cargo run --bin solquest-cli -- --help
+
+# Исследовать параметры Vault и адреса PDA
+cargo run --bin solquest-cli -- vault-inspect --token-a <MINT_A> --token-b <MINT_B>
+
+# Сделать депозит через CLI
+cargo run --bin solquest-cli -- vault-deposit --vault <VAULT_PDA> --amount 1000000
+
+# Выполнить вывод (сжигание долей)
+cargo run --bin solquest-cli -- vault-withdraw --vault <VAULT_PDA> --shares 1000000
+```
 
 ---
 
-## 🔬 Ключевые концепции Solana, продемонстрированные в проекте
+## ❓ Ответы на вопросы рубежного контроля (РК1 & РК2)
 
-1. **PDA (Program Derived Addresses)**:
-   - Адреса аккаунтов не имеют приватных ключей, деривируются детерминированно из сидов:
-     `Pubkey::find_program_address(&[b"user-profile", authority.as_ref()], &program_id)`.
-   - Программа подписывает транзакции от имени своего PDA при помощи `CpiContext::new_with_signer` с каноническим `bump`.
-2. **CPI (Cross-Program Invocation)**:
-   - Вызов программы SPL Token (`spl_token::instruction::mint_to`) напрямую из нашего контракта при клейме наград.
-3. **Borsh Serialization**:
-   - Быстрая и компактная сериализация данных аккаунтов как в смарт-контракте, так и в автономном клиенте на Rust.
-4. **Anchor Framework**:
-   - Валидация аккаунтов через макросы `#[derive(Accounts)]`, автопроверка владельца `has_one = authority`, подсчёт места через `#[derive(InitSpace)]`.
+1. **Почему share-токен выпускает программа, а не администратор?**  
+   *Ответ*: Если бы share-токены выпускал администратор со своего кошелька, он мог бы выпустить токены себе без внесения залога или украсть токены вкладчиков. Программа выпускает share-токены строго по математической формуле через PDA только в момент получения реального депозита.
+
+2. **Что такое PDA и почему у неё нет приватного ключа?**  
+   *Ответ*: Program Derived Address — это точка, вычисленная хешированием сидов и адреса программы, находящаяся вне кривой ed25519. Так как у неё нет приватного ключа, подписывать транзакции от имени этого адреса может исключительно сама программа при помощи функции `invoke_signed`.
+
+3. **Почему поздний вкладчик получает share-токенов меньше, чем внёс токенов?**  
+   *Ответ*: Потому что хранилище уже заработало комиссии в пуле, и стоимость каждого выпущенного share-токена выросла ($\text{total\_vault\_tokens} > \text{total\_shares}$). Чтобы поздний вкладчик не украл накопленный доход ранних участников, он получает меньше долей, пропорционально их возросшей ценности.
+
+4. **Что такое Slippage и как от него защищаются?**  
+   *Ответ*: Проскальзывание (slippage) — изменение цены пула между моментом отправки транзакции и её выполнением в сети. Защита реализуется через параметр `min_amount_out`: контракт сверяет фактически полученное количество с минимумом и отменяет транзакцию, если цена ухудшилась сильнее допустимого предела.
