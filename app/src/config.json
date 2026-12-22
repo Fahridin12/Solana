@@ -1,11 +1,8 @@
 {
-  "network": "devnet",
+  "cluster": "devnet",
   "rpcUrl": "https://api.devnet.solana.com",
-  "programId": "SQst111111111111111111111111111111111111111",
-  "rewardMint": "Qst1111111111111111111111111111111111111111",
-  "tokenInfo": {
-    "name": "SolQuest Reward Token",
-    "symbol": "QUEST",
-    "decimals": 6
-  }
+  "mintA": "2eyUR14UeutBUDwJX5oR6Kygcurz4EYyfyqM8NYr2VFv",
+  "mintB": "5CxNxdkJx2q5xS6Z8x4rnP3w1wtiTxMY7ts2QFULPdye",
+  "pool": "CKY9RVsnU4iRVViVjmWBkJCHkegAr485z8MEF53KKdaN",
+  "rewardMint": "5K7jrENBikyHPaQcUnnuaPFruHfLodKwwdBBowEoHJhm"
 }

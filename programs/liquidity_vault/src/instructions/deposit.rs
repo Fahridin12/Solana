@@ -10,7 +10,7 @@ pub struct Deposit<'info> {
         seeds = [VaultState::SEED_PREFIX, vault.token_a_mint.as_ref(), vault.token_b_mint.as_ref()],
         bump = vault.bump
     )]
-    pub vault: Account<'info, VaultState>,
+    pub vault: Box<Account<'info, VaultState>>,
 
     /// CHECK: PDA authority of the vault
     #[account(
@@ -25,7 +25,7 @@ pub struct Deposit<'info> {
         bump = user_card.bump,
         has_one = user @ VaultError::Unauthorized
     )]
-    pub user_card: Account<'info, UserCard>,
+    pub user_card: Box<Account<'info, UserCard>>,
 
     /// User's Token A account (from which tokens are deposited)
     #[account(
@@ -33,21 +33,21 @@ pub struct Deposit<'info> {
         constraint = user_token_a.owner == user.key() @ VaultError::Unauthorized,
         constraint = user_token_a.mint == vault.token_a_mint
     )]
-    pub user_token_a: Account<'info, TokenAccount>,
+    pub user_token_a: Box<Account<'info, TokenAccount>>,
 
     /// Vault's Token A reserve account
     #[account(
         mut,
         address = vault.vault_token_a
     )]
-    pub vault_token_a: Account<'info, TokenAccount>,
+    pub vault_token_a: Box<Account<'info, TokenAccount>>,
 
     /// Share-token mint
     #[account(
         mut,
         address = vault.share_mint
     )]
-    pub share_mint: Account<'info, Mint>,
+    pub share_mint: Box<Account<'info, Mint>>,
 
     /// User's token account to receive share-tokens
     #[account(
@@ -55,7 +55,7 @@ pub struct Deposit<'info> {
         constraint = user_share_account.owner == user.key() @ VaultError::Unauthorized,
         constraint = user_share_account.mint == vault.share_mint
     )]
-    pub user_share_account: Account<'info, TokenAccount>,
+    pub user_share_account: Box<Account<'info, TokenAccount>>,
 
     pub user: Signer<'info>,
     pub token_program: Program<'info, Token>,
@@ -79,7 +79,10 @@ pub fn handler(ctx: Context<Deposit>, amount: u64) -> Result<()> {
     require!(!vault.in_clmm_position, VaultError::VaultLockedInPosition);
 
     // 2. Calculate fair share tokens according to vault rule
+    // Shares are priced in Token A only, so Token B must be swapped back first.
+    require!(vault.total_vault_tokens_b == 0, VaultError::VaultHoldsTokenB);
     let shares_to_mint = vault.calculate_deposit_shares(amount)?;
+    require!(shares_to_mint > 0, VaultError::ZeroSharesMinted);
 
     // 3. Transfer user tokens into vault (user signs)
     let cpi_transfer_accounts = Transfer {
@@ -88,7 +91,7 @@ pub fn handler(ctx: Context<Deposit>, amount: u64) -> Result<()> {
         authority: ctx.accounts.user.to_account_info(),
     };
     let cpi_transfer_ctx = CpiContext::new(
-        ctx.accounts.token_program.to_account_info(),
+        ctx.accounts.token_program.key(),
         cpi_transfer_accounts,
     );
     token::transfer(cpi_transfer_ctx, amount)?;
@@ -108,7 +111,7 @@ pub fn handler(ctx: Context<Deposit>, amount: u64) -> Result<()> {
         authority: ctx.accounts.vault_authority.to_account_info(),
     };
     let cpi_mint_ctx = CpiContext::new_with_signer(
-        ctx.accounts.token_program.to_account_info(),
+        ctx.accounts.token_program.key(),
         cpi_mint_accounts,
         signer,
     );

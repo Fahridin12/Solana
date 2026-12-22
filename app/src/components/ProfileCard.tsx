@@ -16,7 +16,7 @@ interface ProfileCardProps {
   profile: ProfileData | null;
   pdaAddress: string | null;
   loading: boolean;
-  onCreateProfile: (username: string, bio: string) => Promise<void>;
+  onCreateProfile: (username: string, bio: string) => Promise<string>;
   onRefresh: () => void;
 }
 
@@ -39,6 +39,8 @@ export const ProfileCard: React.FC<ProfileCardProps> = ({
       await onCreateProfile(username, bio);
       setUsername("");
       setBio("");
+    } catch {
+      // the error is already shown in the banner
     } finally {
       setIsSubmitting(false);
     }

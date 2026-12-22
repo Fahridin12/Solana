@@ -16,7 +16,6 @@ interface UserVaultCardProps {
   vault: VaultData | null;
   tokenABalance: number;
   shareBalance: number;
-  loading: boolean;
   onOpenCard: () => Promise<string>;
   onDeposit: (amount: number) => Promise<string>;
   onWithdraw: (shares: number) => Promise<string>;
@@ -27,7 +26,6 @@ export const UserVaultCard: React.FC<UserVaultCardProps> = ({
   vault,
   tokenABalance,
   shareBalance,
-  loading,
   onOpenCard,
   onDeposit,
   onWithdraw,
@@ -43,21 +41,22 @@ export const UserVaultCard: React.FC<UserVaultCardProps> = ({
 
   // Live previews
   const numDeposit = parseFloat(depositAmount) || 0;
-  const previewShares =
-    vault && vault.totalVaultTokens > 0 && vault.totalShares > 0
-      ? (numDeposit * vault.totalShares) / vault.totalVaultTokens
-      : numDeposit;
+  const previewShares = numDeposit / sharePrice;
 
   const numSharesToWithdraw = parseFloat(withdrawShares) || 0;
-  const previewTokensOut = numSharesToWithdraw * sharePrice;
+  const part = vault && vault.totalShares > 0 ? numSharesToWithdraw / vault.totalShares : 0;
+  const outA = part * (vault?.reserveA ?? 0);
+  const outB = part * (vault?.reserveB ?? 0);
+  const ownership = vault && vault.totalShares > 0 ? (shareBalance / vault.totalShares) * 100 : 0;
+  const holdsB = !!vault && !isLocked && vault.reserveB > 0;
 
   const handleOpenCard = async () => {
     try {
       setSubmitting(true);
       const sig = await onOpenCard();
       setLastTx(sig);
-    } catch (e) {
-      console.error(e);
+    } catch {
+      // the error is already shown in the banner
     } finally {
       setSubmitting(false);
     }
@@ -71,8 +70,8 @@ export const UserVaultCard: React.FC<UserVaultCardProps> = ({
       const sig = await onDeposit(numDeposit);
       setLastTx(sig);
       setDepositAmount("");
-    } catch (e) {
-      console.error(e);
+    } catch {
+      // the error is already shown in the banner
     } finally {
       setSubmitting(false);
     }
@@ -86,8 +85,8 @@ export const UserVaultCard: React.FC<UserVaultCardProps> = ({
       const sig = await onWithdraw(numSharesToWithdraw);
       setLastTx(sig);
       setWithdrawShares("");
-    } catch (e) {
-      console.error(e);
+    } catch {
+      // the error is already shown in the banner
     } finally {
       setSubmitting(false);
     }
@@ -129,7 +128,7 @@ export const UserVaultCard: React.FC<UserVaultCardProps> = ({
               <span className="text-[11px] text-slate-400 block mb-0.5">Ваши Share-токены</span>
               <div className="flex items-baseline space-x-1">
                 <span className="text-xl font-black text-white font-mono">{shareBalance.toFixed(2)}</span>
-                <span className="text-xs font-bold text-[#9945FF]">vUSDe</span>
+                <span className="text-xs font-bold text-[#9945FF]">долей</span>
               </div>
               <span className="text-[10px] text-emerald-400 mt-1 block">
                 ≈ {(shareBalance * sharePrice).toFixed(2)} USDe в котле
@@ -140,7 +139,7 @@ export const UserVaultCard: React.FC<UserVaultCardProps> = ({
               <span className="text-[11px] text-slate-400 block mb-0.5">Доля в общем Vault</span>
               <div className="flex items-baseline space-x-1">
                 <span className="text-xl font-black text-[#14F195] font-mono">
-                  {userCard.ownershipPercentage.toFixed(2)}%
+                  {ownership.toFixed(2)}%
                 </span>
               </div>
               <span className="text-[10px] text-slate-400 mt-1 block">
@@ -157,6 +156,12 @@ export const UserVaultCard: React.FC<UserVaultCardProps> = ({
             <span>
               <strong>Средства работают в CLMM позиции!</strong> Депозиты и выводы временно на паузе до ребалансировки/закрытия позиции администратором.
             </span>
+          </div>
+        )}
+
+        {holdsB && activeTab === "deposit" && (
+          <div className="bg-sky-500/10 border border-sky-500/20 rounded-xl p-3 mb-5 text-xs text-sky-300">
+            Сейчас часть vault в USDC. Вывести средства можно, а новые вклады откроются, когда администратор обменяет USDC обратно на USDe.
           </div>
         )}
 
@@ -221,7 +226,7 @@ export const UserVaultCard: React.FC<UserVaultCardProps> = ({
                 <div className="flex justify-between">
                   <span className="text-slate-400">Получите квитанций:</span>
                   <span className="font-mono font-bold text-[#14F195]">
-                    ≈ {previewShares.toFixed(2)} vUSDe
+                    ≈ {previewShares.toFixed(2)} долей
                   </span>
                 </div>
                 <div className="text-[10px] text-slate-500 mt-1">
@@ -232,7 +237,7 @@ export const UserVaultCard: React.FC<UserVaultCardProps> = ({
 
             <button
               type="submit"
-              disabled={submitting || numDeposit <= 0 || isLocked || !userCard}
+              disabled={submitting || numDeposit <= 0 || numDeposit > tokenABalance || isLocked || holdsB || !userCard}
               className="w-full bg-gradient-to-r from-[#14F195] to-[#00C278] text-black font-extrabold text-sm py-3.5 rounded-xl hover:opacity-95 transition-all flex items-center justify-center space-x-2 disabled:opacity-40 disabled:cursor-not-allowed shadow-lg shadow-[#14F195]/20"
             >
               {submitting ? (
@@ -249,7 +254,7 @@ export const UserVaultCard: React.FC<UserVaultCardProps> = ({
             <div>
               <div className="flex justify-between text-xs text-slate-400 mb-1">
                 <span>Сколько share-токенов вернуть</span>
-                <span>Доступно: {shareBalance.toFixed(2)} vUSDe</span>
+                <span>Доступно: {shareBalance.toFixed(2)} долей</span>
               </div>
               <div className="relative">
                 <input
@@ -279,7 +284,7 @@ export const UserVaultCard: React.FC<UserVaultCardProps> = ({
                 <div className="flex justify-between">
                   <span className="text-slate-400">Заберёте из хранилища:</span>
                   <span className="font-mono font-bold text-[#14F195]">
-                    ≈ {previewTokensOut.toFixed(2)} USDe
+                    {outA.toFixed(2)} USDe{outB > 0 ? ` + ${outB.toFixed(2)} USDC` : ""}
                   </span>
                 </div>
                 <div className="text-[10px] text-slate-500 mt-1">

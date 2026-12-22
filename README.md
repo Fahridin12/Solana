@@ -1,173 +1,127 @@
-# 🌊 Solana Liquidity Vault — Сквозной проект (Недели 8–15)
+# Liquidity Vault на Solana
 
-Репозиторий содержит полный сквозной проект **«Liquidity Vault»**, разработанный в соответствии с **методическими указаниями для студентов (Недели 8–15)**, а также базовый модуль **SolQuest (Недели 3–8)**.
+Учебный сквозной проект (недели 8–15): общее хранилище токенов, которое размещает средства в настоящем пуле **Raydium CLMM** и делит заработанные комиссии между вкладчиками. В репозитории есть и первый модуль курса, **SolQuest** (недели 3–8): профиль, счётчик и наградные токены.
 
----
+Сеть: Solana **devnet**. Токены USDe и USDC здесь тестовые, их выпускает скрипт проекта, ценности у них нет.
 
-## 🏛️ Что мы строим: Архитектура Liquidity Vault
+## Адреса в devnet
 
-**Vault (хранилище)** — это смарт-контракт на Solana, который принимает токены пользователей в общий «котёл» и взамен выпускает им **share-токены** (квитанции), отражающие их долю в пуле.
-Собранные средства работают в пуле с концентрированной ликвидностью (**Raydium CLMM**) в заданном диапазоне цен, зарабатывая торговые комиссии. Когда пользователь выходит из vault, его share-токены сжигаются, и он забирает свою долю внесенных токенов вместе с накопленной прибылью.
+| Что | Адрес |
+|---|---|
+| Программа Liquidity Vault | [`HXHxt3fvUxSSwFiL9V13fjv6wsVgHJnS9zyq4tJumSha`](https://explorer.solana.com/address/HXHxt3fvUxSSwFiL9V13fjv6wsVgHJnS9zyq4tJumSha?cluster=devnet) |
+| Программа SolQuest | [`9KTUfdFjZNnaXnQ6et2foytC3xtE2fD5E12dKuDhTVyC`](https://explorer.solana.com/address/9KTUfdFjZNnaXnQ6et2foytC3xtE2fD5E12dKuDhTVyC?cluster=devnet) |
+| Vault | [`Cd4jGzVaL8sgyYHXRdmzYqzNY4kaFbvGzteD8YAMfDyd`](https://explorer.solana.com/address/Cd4jGzVaL8sgyYHXRdmzYqzNY4kaFbvGzteD8YAMfDyd?cluster=devnet) |
+| Пул Raydium CLMM | [`CKY9RVsnU4iRVViVjmWBkJCHkegAr485z8MEF53KKdaN`](https://explorer.solana.com/address/CKY9RVsnU4iRVViVjmWBkJCHkegAr485z8MEF53KKdaN?cluster=devnet) |
+| USDe (тестовый) | [`2eyUR14UeutBUDwJX5oR6Kygcurz4EYyfyqM8NYr2VFv`](https://explorer.solana.com/address/2eyUR14UeutBUDwJX5oR6Kygcurz4EYyfyqM8NYr2VFv?cluster=devnet) |
+| USDC (тестовый) | [`5CxNxdkJx2q5xS6Z8x4rnP3w1wtiTxMY7ts2QFULPdye`](https://explorer.solana.com/address/5CxNxdkJx2q5xS6Z8x4rnP3w1wtiTxMY7ts2QFULPdye?cluster=devnet) |
 
-```
-                                  ┌──────────────────────────────┐
-                                  │   Пользователь / Кошелёк     │
-                                  └──────────────┬───────────────┘
-                     (1) Депозит токенов         │  (4) Возврат share-токенов
-                     (Week 9)                    │  (Week 10)
-                                                 ▼
-┌─────────────────────────────────────────────────────────────────────────────────────────────┐
-│                             Solana Program: Liquidity Vault                                 │
-│                                                                                             │
-│  ┌───────────────────────────────┐                  ┌───────────────────────────────────┐   │
-│  │   VaultState (PDA)            │                  │   UserCard (PDA)                  │   │
-│  │   Seeds: ["liquidity-vault",  │                  │   Seeds: ["user-card",            │   │
-│  │           mint_a, mint_b]     │                  │           vault, user]            │   │
-│  │   • admin: Pubkey             │                  │   • user: Pubkey                  │   │
-│  │   • total_vault_tokens: u64   │                  │   • deposited_amount: u64         │   │
-│  │   • total_shares: u64         │                  │   • shares: u64                   │   │
-│  │   • in_clmm_position: bool    │                  └───────────────────────────────────┘   │
-│  └───────────────┬───────────────┘                                                          │
-│                  │                                                                          │
-│                  │ (Программа владеет средствами через PDA)                                 │
-│                  ▼                                                                          │
-│  ┌───────────────────────────────┐                  ┌───────────────────────────────────┐   │
-│  │   Vault Authority (PDA)       │                  │   Share-Token Mint                │   │
-│  │   Seeds: ["vault-authority",  │─────(Выпуск)────>│   • Минтится ТОЛЬКО программой    │   │
-│  │           vault]              │     (CPI mint)   │   • Символ: vUSDe                 │   │
-│  └───────────────┬───────────────┘                  └───────────────────────────────────┘   │
-│                  │                                                                          │
-│                  │ (CPI: transfer, swap, manage LP)                                         │
-│                  ▼                                                                          │
-│  ┌───────────────────────────────────────────────────────────────────────────────────────┐  │
-│  │                             Резервы токенов Vault (ATAs)                              │  │
-│  │   • Vault Token A (USDe)  |  • Vault Token B (USDC)                                   │  │
-│  └───────────────────────────────────────┬───────────────────────────────────────────────┘  │
-└──────────────────────────────────────────┼──────────────────────────────────────────────────┘
-                                           │
-                                           │ (CPI вызовы к DEX)
-                                           ▼
-┌─────────────────────────────────────────────────────────────────────────────────────────────┐
-│                               Raydium CLMM Pool (Devnet)                                    │
-│   • Ценовой диапазон (Ticks): [-100, +100] (концентрированная ликвидность)                 │
-│   • Обмен токенов (Week 12: Swap) с защитой от проскальзывания (Slippage Guard)             │
-│   • Сбор накопленных комиссий (Week 13: Collect Fees) -> Увеличение цены 1 Share            │
-└─────────────────────────────────────────────────────────────────────────────────────────────┘
+Примеры транзакций: [обмен](https://explorer.solana.com/tx/4VPaptD7LaXTEwdp1sikd83Ge3RgfJAMLoaFoaoTkWxHyrsEBUoucS2a4ZnFZa1pM3bNcLbgztboTPdKwAUuhi3v?cluster=devnet), [открытие позиции](https://explorer.solana.com/tx/3BB8npU6BePgKR3Y3exH4LMZpxSxVXhyexVsZQpP3Q9ZCfSgse8c5Z4wJjyBoJTPmRunYQW6LK1JJPy2rsdAfgoc?cluster=devnet), [сбор комиссий](https://explorer.solana.com/tx/2rWeg8MBQCXtoiCECZdYEjXf4ax4PJnvmF2PHfngg9BB6yy4HjzGR3PnDKa3Jpdo4XCXpfECLauvJMvGuMsoa4wW?cluster=devnet).
+
+## Как это работает
+
+1. Пользователь вносит USDe и получает share-токены: они показывают его долю в хранилище.
+2. Администратор меняет половину на USDC через Raydium и открывает позицию вокруг текущей цены (±6%).
+3. Трейдеры торгуют в пуле и платят 0,25% с каждой сделки. Часть этого получает позиция vault.
+4. Администратор собирает комиссии. Токенов в vault становится больше, а share-токенов столько же, поэтому каждая доля дорожает.
+5. После закрытия позиции пользователь сжигает share-токены и забирает свою часть обоих токенов.
+
+```mermaid
+flowchart LR
+  U[Кошелёк пользователя] -- deposit: USDe --> P[Программа Liquidity Vault]
+  P -- share-токены --> U
+  P --> V[(VaultState PDA<br/>учёт и настройки)]
+  P --> C[(UserCard PDA<br/>карточка вкладчика)]
+  A[Vault Authority PDA] -- владеет --> R[(Резервы USDe и USDC)]
+  A -- владеет --> N[NFT позиции]
+  P -- CPI с подписью PDA --> X[Raydium CLMM]
+  X --- N
 ```
 
----
+| Аккаунт | Seeds | Что хранит |
+|---|---|---|
+| VaultState | `liquidity-vault`, mint A, mint B | администратор, адрес пула, резервы, число долей, позиция |
+| Vault Authority | `vault-authority`, vault | данных нет: это «подпись» программы, владелец резервов |
+| Share mint | `share-mint`, vault | токен-квитанция, выпускать может только программа |
+| UserCard | `user-card`, vault, user | сколько внёс пользователь |
 
-## 📅 Тематический план реализации по неделям (8–15)
+### Формулы
 
-### 📌 Неделя 8: Каркас vault · РК1
-- **Цель**: Программа сама владеет деньгами через PDA.
-- **Аккаунты**:
-  1. `VaultState` — настройки хранилища, администратор, принятые токены, адреса хранилищ и доля.
-  2. `Share-token Mint` — токен-квитанция, выпуск которой контролирует только `vault_authority` PDA.
-  3. `Vault Token A / B` — физические аккаунты хранения токенов.
-  4. `UserCard` — карточка пользователя PDA (`["user-card", vault, user]`), где хранится баланс и вклад.
-- **Действия**: `create_vault` (создание хранилища) и `open_position` (создание карточки).
-- **Код**: [`create_vault.rs`](file:///c:/Users/user/Desktop/solana/programs/liquidity_vault/src/instructions/create_vault.rs), [`open_position.rs`](file:///c:/Users/user/Desktop/solana/programs/liquidity_vault/src/instructions/open_position.rs).
+- Доли при вкладе: `вклад × все доли ÷ все USDe в vault`. Первый вклад идёт 1:1.
+- Выплата: `доли ÷ все доли × резерв`, отдельно для USDe и USDC.
+- Деление всегда округляется вниз, в пользу vault.
 
-### 📌 Неделя 9: Депозит и share-токены
-- **Цель**: Честный расчёт долей при депозите.
-- **Формула расчёта**:
-  - Первый вкладчик: $\text{shares} = \text{deposit\_amount}$
-  - Последующие: $\text{shares} = \frac{\text{deposit\_amount} \times \text{total\_shares}}{\text{total\_vault\_tokens}}$
-- **Механика**:
-  1. Перевод токенов пользователя в хранилище (подписывает пользователь).
-  2. Выпуск share-токенов пользователю (подписывает программа через PDA).
-  3. Обновление учёта и строгий запрет на нулевой депозит (`require!(amount > 0)`).
-- **Код**: [`deposit.rs`](file:///c:/Users/user/Desktop/solana/programs/liquidity_vault/src/instructions/deposit.rs).
+### Защита
 
-### 📌 Неделя 10: CPI и вывод из vault
-- **Цель**: Возврат токенов хранилища по предъявлению share-квитанций.
-- **Формула вывода**:
-  $$\text{tokens\_returned} = \frac{\text{shares\_burned} \times \text{total\_vault\_tokens}}{\text{total\_shares}}$$
-- **Механика**:
-  1. Пользователь передаёт share-токены на сжигание (`token::burn`).
-  2. Программа подписывает своими сидами PDA перевод базовых токенов из резерва пользователю (`token::transfer`).
-  3. `inner instructions` в Solana Explorer наглядно подтверждают CPI вызовы к Token Program.
-- **Код**: [`withdraw.rs`](file:///c:/Users/user/Desktop/solana/programs/liquidity_vault/src/instructions/withdraw.rs).
+- Пул фиксируется при создании vault. Даже администратор не может отправить средства в другой пул или на свой счёт.
+- Все операции с Raydium доступны только администратору.
+- У обмена обязателен минимум на выходе. Если цена ушла, транзакция отменяется целиком.
+- Пока открыта позиция, вклады и вывод закрыты. Пока в vault есть USDC, закрыты только вклады: иначе цену доли пришлось бы брать у оракула.
 
-### 📌 Неделя 11: AMM и концентрированная ликвидность (CLMM)
-- **Цель**: Создание тестовой пары токенов (USDe / USDC) и пула ликвидности Raydium CLMM на Devnet.
-- **Особенности**: Выбор ценового коридора (тики `[-100, +100]`), где ликвидность приносит максимальный доход с комиссий.
-- **Скрипт**: [`setup-vault-devnet.ts`](file:///c:/Users/user/Desktop/solana/scripts/setup-vault-devnet.ts).
+### Ограничения
 
-### 📌 Неделя 12: Swap через Raydium
-- **Цель**: Vault обменивает часть своих токенов для балансировки пропорции.
-- **Защита от проскальзывания**: Параметр `min_amount_out`. Если реальный выход пула меньше минимального, транзакция отменяется с ошибкой `SlippageExceeded`.
-- **Код**: [`swap_tokens.rs`](file:///c:/Users/user/Desktop/solana/programs/liquidity_vault/src/instructions/swap_tokens.rs).
+- Администратор не может перевести средства себе, но сам выбирает момент обмена, диапазон и минимум на выходе. Недобросовестный администратор может задать слишком низкий минимум и заработать на невыгодном для vault обмене. Решение: оракул цены и мультиподпись.
+- Если цена уйдёт из диапазона, позиция перестанет зарабатывать, и возможен непостоянный убыток (impermanent loss).
+- Аудита программы не было, для настоящих денег она не предназначена.
 
-### 📌 Неделя 13: Позиция в CLMM-пуле
-- **Действия**:
-  1. `open_clmm_position`: размещение обоих токенов в ценовом диапазоне вокруг текущей цены.
-  2. `collect_fees`: сбор заработанных пулом комиссий обратно в vault. При сборе комиссий `total_vault_tokens` увеличивается при неизменном числе `total_shares` — **цена каждой share-доли растёт!**
-  3. `close_clmm_position`: вывод всей ликвидности из пула обратно в vault и разблокировка депозитов/выводов.
-- **Код**: [`open_clmm_position.rs`](file:///c:/Users/user/Desktop/solana/programs/liquidity_vault/src/instructions/open_clmm_position.rs), [`collect_fees.rs`](file:///c:/Users/user/Desktop/solana/programs/liquidity_vault/src/instructions/collect_fees.rs), [`close_clmm_position.rs`](file:///c:/Users/user/Desktop/solana/programs/liquidity_vault/src/instructions/close_clmm_position.rs).
+## Структура
 
-### 📌 Неделя 14: Capstone Build Week (Web3 Дашборд)
-- Полноценный интерфейс на **React + Vite + Tailwind CSS + Solana Wallet Adapter**:
-  - **Пользовательский раздел**: Балансы USDe и vUSDe, карточка пользователя, формы депозита и вывода с моментальным расчётом долей, ссылки на транзакции в Solana Explorer.
-  - **Административный раздел**: Панель Raydium CLMM, обмен со slippage guard, открытие/закрытие позиций, кнопка сбора комиссий.
-- **Код**: [`app/src/App.tsx`](file:///c:/Users/user/Desktop/solana/app/src/App.tsx), [`UserVaultCard.tsx`](file:///c:/Users/user/Desktop/solana/app/src/components/UserVaultCard.tsx), [`RaydiumClmmSection.tsx`](file:///c:/Users/user/Desktop/solana/app/src/components/RaydiumClmmSection.tsx).
+| Папка | Содержимое |
+|---|---|
+| [programs/liquidity_vault](programs/liquidity_vault/src) | программа vault (Rust, Anchor 1.0.2) |
+| [programs/solquest](programs/solquest/src) | программа SolQuest |
+| [app](app/src) | сайт (React, Vite, Tailwind) |
+| [app/src/lib](app/src/lib) | клиент vault и Raydium, общий для сайта, скриптов и тестов |
+| [scripts](scripts) | настройка devnet, пополнение кошелька, демо в консоли |
+| [tests](tests) | сквозные тесты |
+| [crates/solquest-cli](crates/solquest-cli/src) | CLI на Rust |
+| [docs/DEFENSE.md](docs/DEFENSE.md) | сценарий Demo Day и вопросы жюри |
 
-### 📌 Неделя 15: Demo Day · РК2 (Сценарий защиты)
-1. **Подключение кошелька** (Phantom / Solflare на Devnet).
-2. **Внесение депозита** (Пользователь Алиса вносит 1,000 USDe -> получает 1,000 vUSDe по курсу 1:1).
-3. **Обмен и открытие позиции** (Администратор ребалансирует пул и открывает позицию в CLMM пуле).
-4. **Сбор комиссий** (Пул заработал 100 USDe комиссий. Вызов `collect_fees` увеличивает TVL до 1,100 USDe. Теперь 1 vUSDe = 1.10 USDe!).
-5. **Второй вкладчик** (Пользователь Боб вносит 110 USDe -> честно получает ровно 100 vUSDe, не размывая доход Алисы).
-6. **Вывод средств с прибылью** (Алиса сжигает свои 1,000 vUSDe и забирает 1,100 USDe — с чистой прибылью +100 USDe!).
+| Неделя | Где в коде |
+|---|---|
+| 8. Каркас vault | `create_vault.rs`, `open_position.rs` |
+| 9. Депозит | `deposit.rs`, `state/vault.rs` |
+| 10. CPI и вывод | `withdraw.rs` |
+| 11. Пул CLMM | `scripts/common.ts` → `createPool` |
+| 12. Обмен | `swap_tokens.rs` |
+| 13. Позиция и комиссии | `open_clmm_position.rs`, `collect_fees.rs`, `close_clmm_position.rs` |
+| 14. Сайт | `app/` |
 
----
+## Запуск
 
-## 🚀 Команды для запуска и тестирования
-
-### 1. Запуск сквозных тестов (Weeks 8–15)
-Тест проверяет всю цепочку: инициализацию, открытие карточек, первый депозит 1:1, запрет нулевого депозита, открытие позиции CLMM, сбор комиссий, взвешенный второй депозит и вывод средств с прибылью:
+### Сайт
 
 ```bash
-npm install
-npm test
-```
-
-### 2. Запуск Web3 Дашборда (Week 14 Capstone)
-```bash
-cd app
 npm install
 npm run dev
 ```
-Интерфейс откроется на `http://localhost:3000`.
 
-### 3. Запуск CLI утилиты на Rust (Week 3 & Weeks 8–13)
-```powershell
-# Просмотр команд CLI
-cargo run --bin solquest-cli -- --help
+Откройте http://localhost:3000 и подключите Phantom в режиме devnet.
 
-# Исследовать параметры Vault и адреса PDA
-cargo run --bin solquest-cli -- vault-inspect --token-a <MINT_A> --token-b <MINT_B>
+### Тесты
 
-# Сделать депозит через CLI
-cargo run --bin solquest-cli -- vault-deposit --vault <VAULT_PDA> --amount 1000000
+Нужны Linux или WSL, Solana CLI 4.3 или новее и Node.js. Скрипт поднимает локальную сеть и копирует в неё программу Raydium из devnet.
 
-# Выполнить вывод (сжигание долей)
-cargo run --bin solquest-cli -- vault-withdraw --vault <VAULT_PDA> --shares 1000000
+```bash
+cargo build-sbf --arch v3
+npm install
+scripts/test-local.sh
+cargo test -p liquidity-vault --lib
 ```
 
----
+### Своя копия в devnet
 
-## ❓ Ответы на вопросы рубежного контроля (РК1 & РК2)
+```bash
+scripts/deploy-devnet.sh                          # выложить обе программы
+npm run setup                                     # токены, пул, vault, config.json для сайта
+npm run fund -- <адрес кошелька> --sol 0.5 --admin # подготовить кошелёк для демо
+npm run demo                                      # весь сценарий в консоли
+```
 
-1. **Почему share-токен выпускает программа, а не администратор?**  
-   *Ответ*: Если бы share-токены выпускал администратор со своего кошелька, он мог бы выпустить токены себе без внесения залога или украсть токены вкладчиков. Программа выпускает share-токены строго по математической формуле через PDA только в момент получения реального депозита.
+Путь к ключу задаёт переменная `KEYPAIR`. Адреса программ записаны в `declare_id!`, поэтому для собственной копии нужны свои ключи программ и новые адреса в `lib.rs`, IDL и `Anchor.toml`.
 
-2. **Что такое PDA и почему у неё нет приватного ключа?**  
-   *Ответ*: Program Derived Address — это точка, вычисленная хешированием сидов и адреса программы, находящаяся вне кривой ed25519. Так как у неё нет приватного ключа, подписывать транзакции от имени этого адреса может исключительно сама программа при помощи функции `invoke_signed`.
+### CLI
 
-3. **Почему поздний вкладчик получает share-токенов меньше, чем внёс токенов?**  
-   *Ответ*: Потому что хранилище уже заработало комиссии в пуле, и стоимость каждого выпущенного share-токена выросла ($\text{total\_vault\_tokens} > \text{total\_shares}$). Чтобы поздний вкладчик не украл накопленный доход ранних участников, он получает меньше долей, пропорционально их возросшей ценности.
-
-4. **Что такое Slippage и как от него защищаются?**  
-   *Ответ*: Проскальзывание (slippage) — изменение цены пула между моментом отправки транзакции и её выполнением в сети. Защита реализуется через параметр `min_amount_out`: контракт сверяет фактически полученное количество с минимумом и отменяет транзакцию, если цена ухудшилась сильнее допустимого предела.
+```bash
+cargo run --manifest-path crates/solquest-cli/Cargo.toml -- vault-inspect --token-a <MINT_A> --token-b <MINT_B>
+cargo run --manifest-path crates/solquest-cli/Cargo.toml -- vault-deposit --vault <VAULT> --amount 1000000
+```

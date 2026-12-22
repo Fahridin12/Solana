@@ -1,6 +1,7 @@
 mod commands;
 mod solana_utils;
 mod types;
+mod vault;
 
 use clap::{Parser, Subcommand};
 use colored::Colorize;
@@ -21,11 +22,11 @@ struct Cli {
     rpc: String,
 
     /// SolQuest Program ID
-    #[arg(short, long, default_value = "SQst111111111111111111111111111111111111111")]
+    #[arg(short, long, default_value = "9KTUfdFjZNnaXnQ6et2foytC3xtE2fD5E12dKuDhTVyC")]
     program_id: String,
 
     /// Liquidity Vault Program ID
-    #[arg(long, default_value = "LVLt111111111111111111111111111111111111111")]
+    #[arg(long, default_value = "HXHxt3fvUxSSwFiL9V13fjv6wsVgHJnS9zyq4tJumSha")]
     vault_program_id: String,
 
     /// Path to user keypair JSON file
@@ -124,24 +125,6 @@ enum Commands {
         shares: u64,
     },
 
-    /// Week 12: Swap tokens via Raydium CLMM pool with slippage protection
-    VaultSwap {
-        #[arg(long)]
-        vault: String,
-        #[arg(short, long)]
-        amount_in: u64,
-        #[arg(long, default_value = "1")]
-        slippage_percent: f64,
-    },
-
-    /// Week 13: Collect trading fees earned in Raydium CLMM pool into Vault
-    VaultCollectFees {
-        #[arg(long)]
-        vault: String,
-        #[arg(short, long)]
-        amount: u64,
-    },
-
     /// Utility: Generate a fresh Solana keypair for devnet testing
     NewWallet,
 }
@@ -193,62 +176,17 @@ fn main() -> anyhow::Result<()> {
         Commands::VaultInspect { token_a, token_b } => {
             let mint_a = Pubkey::from_str(&token_a)?;
             let mint_b = Pubkey::from_str(&token_b)?;
-            let (vault_pda, bump) = Pubkey::find_program_address(
-                &[b"liquidity-vault", mint_a.as_ref(), mint_b.as_ref()],
-                &vault_program_pubkey,
-            );
-            let (vault_auth_pda, auth_bump) = Pubkey::find_program_address(
-                &[b"vault-authority", vault_pda.as_ref()],
-                &vault_program_pubkey,
-            );
-            println!("{}", "=== Liquidity Vault Inspector (Week 8) ===".cyan().bold());
-            println!("Vault PDA:          {}", vault_pda.to_string().bright_magenta().bold());
-            println!("Vault Canonical Bump: {}", bump);
-            println!("Vault Authority PDA: {}", vault_auth_pda.to_string().yellow());
-            println!("Auth Bump:          {}", auth_bump);
-            println!("Token A Mint:       {}", mint_a);
-            println!("Token B Mint:       {}", mint_b);
+            vault::inspect(&cli.rpc, &vault_program_pubkey, &mint_a, &mint_b)?;
         }
-
         Commands::VaultOpenCard { vault } => {
-            let vault_pubkey = Pubkey::from_str(&vault)?;
-            println!("{}", "=== Opening User Position Card (Week 8) ===".cyan().bold());
-            println!("Vault: {}", vault_pubkey);
-            println!("Card PDA derived from [b\"user-card\", vault, user]");
+            vault::open_card(&cli.rpc, &vault_program_pubkey, &cli.keypair, &Pubkey::from_str(&vault)?)?;
         }
-
         Commands::VaultDeposit { vault, amount } => {
-            let vault_pubkey = Pubkey::from_str(&vault)?;
-            println!("{}", "=== Depositing Tokens into Vault (Week 9) ===".cyan().bold());
-            println!("Vault: {}", vault_pubkey);
-            println!("Deposit Amount: {} base units", amount);
-            println!("Share Formula:  shares = deposit * total_shares / total_vault");
+            vault::deposit(&cli.rpc, &vault_program_pubkey, &cli.keypair, &Pubkey::from_str(&vault)?, amount)?;
         }
-
         Commands::VaultWithdraw { vault, shares } => {
-            let vault_pubkey = Pubkey::from_str(&vault)?;
-            println!("{}", "=== Withdrawing Tokens from Vault (Week 10) ===".cyan().bold());
-            println!("Vault: {}", vault_pubkey);
-            println!("Shares to Burn: {}", shares);
-            println!("Formula:        tokens = shares * total_vault / total_shares");
+            vault::withdraw(&cli.rpc, &vault_program_pubkey, &cli.keypair, &Pubkey::from_str(&vault)?, shares)?;
         }
-
-        Commands::VaultSwap { vault, amount_in, slippage_percent } => {
-            let vault_pubkey = Pubkey::from_str(&vault)?;
-            println!("{}", "=== Raydium CLMM Swap (Week 12) ===".cyan().bold());
-            println!("Vault:             {}", vault_pubkey);
-            println!("Amount In:         {}", amount_in);
-            println!("Slippage Guard:    {}%", slippage_percent);
-        }
-
-        Commands::VaultCollectFees { vault, amount } => {
-            let vault_pubkey = Pubkey::from_str(&vault)?;
-            println!("{}", "=== Collecting CLMM Trading Fees (Week 13) ===".cyan().bold());
-            println!("Vault:         {}", vault_pubkey);
-            println!("Fees Accrued:  {} base units", amount);
-            println!("Impact:        Total vault tokens increase -> Share price increases!");
-        }
-
         Commands::NewWallet => {
             let kp = Keypair::new();
             println!("{}", "=== New Solana Keypair Generated ===".cyan().bold());

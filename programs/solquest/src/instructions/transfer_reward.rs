@@ -33,7 +33,7 @@ pub fn handler(ctx: Context<TransferReward>, amount: u64) -> Result<()> {
         to: ctx.accounts.to.to_account_info(),
         authority: ctx.accounts.authority.to_account_info(),
     };
-    let cpi_ctx = CpiContext::new(ctx.accounts.token_program.to_account_info(), cpi_accounts);
+    let cpi_ctx = CpiContext::new(ctx.accounts.token_program.key(), cpi_accounts);
     token::transfer(cpi_ctx, amount)?;
 
     emit!(RewardTransferred {

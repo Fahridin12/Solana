@@ -24,6 +24,7 @@ import {
 
 export const App: React.FC = () => {
   const { connected, publicKey } = useWallet();
+
   const [activeModule, setActiveModule] = useState<"vault" | "quests">("vault");
 
   // Liquidity Vault Hook (Weeks 8-15)
@@ -32,11 +33,27 @@ export const App: React.FC = () => {
   // SolQuest Hook (Weeks 3-8)
   const questHook = useSolQuest();
 
+  const error = vaultHook.error ?? questHook.error;
+  const clearError = () => {
+    vaultHook.clearError();
+    questHook.clearError();
+  };
+  const tokens = connected
+    ? `${vaultHook.tokenABalance.toFixed(2)} USDe · ${vaultHook.tokenBBalance.toFixed(2)} USDC`
+    : "Solana devnet";
+
   return (
     <div className="min-h-screen flex flex-col bg-[#0b0c13] text-slate-100 selection:bg-[#14F195]/20 selection:text-[#14F195]">
       <Navbar network="devnet" balance={vaultHook.solBalance} />
 
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+        {error && (
+          <div role="alert" className="flex items-start justify-between gap-4 rounded-xl border border-rose-500/30 bg-rose-500/10 p-4 text-sm text-rose-200">
+            <span className="break-words min-w-0">{error}</span>
+            <button onClick={clearError} className="font-bold">✕</button>
+          </div>
+        )}
+
         {/* Module Switcher Tabs */}
         <div className="flex flex-col sm:flex-row items-center justify-between gap-4 bg-[#12131d] border border-white/10 p-2 rounded-2xl">
           <div className="flex space-x-2 w-full sm:w-auto">
@@ -65,8 +82,7 @@ export const App: React.FC = () => {
           </div>
 
           <div className="text-[11px] text-slate-400 px-3 py-1 bg-white/5 rounded-xl border border-white/5 flex items-center space-x-1.5">
-            <span className="w-2 h-2 rounded-full bg-[#14F195] animate-ping"></span>
-            <span>Solana Devnet Ready</span>
+            <span>{tokens}</span>
           </div>
         </div>
 
@@ -132,7 +148,7 @@ export const App: React.FC = () => {
             ) : (
               <>
                 {/* Vault Overview Card (Week 8 & 9) */}
-                <VaultOverviewCard vault={vaultHook.vaultData} config={vaultHook.config} />
+                <VaultOverviewCard vault={vaultHook.vaultData} />
 
                 {/* Main 2-Column Section */}
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -142,7 +158,6 @@ export const App: React.FC = () => {
                     vault={vaultHook.vaultData}
                     tokenABalance={vaultHook.tokenABalance}
                     shareBalance={vaultHook.shareBalance}
-                    loading={vaultHook.loading}
                     onOpenCard={vaultHook.openUserCard}
                     onDeposit={vaultHook.depositTokens}
                     onWithdraw={vaultHook.withdrawShares}
@@ -151,7 +166,13 @@ export const App: React.FC = () => {
                   {/* Raydium CLMM Admin Section (Weeks 11, 12, 13) */}
                   <RaydiumClmmSection
                     vault={vaultHook.vaultData}
-                    config={vaultHook.config}
+                    isAdmin={vaultHook.isAdmin}
+                    tokenABalance={vaultHook.tokenABalance}
+                    onSwap={vaultHook.swap}
+                    onOpen={vaultHook.openPosition}
+                    onCollect={vaultHook.collectFees}
+                    onClose={vaultHook.closePosition}
+                    onTrade={vaultHook.trade}
                   />
                 </div>
               </>
@@ -193,6 +214,14 @@ export const App: React.FC = () => {
                   onClaim={questHook.claimRewards}
                   onTransfer={questHook.transferRewards}
                 />
+                <div className="lg:col-span-3">
+                  <PdaExplorer
+                    programId={questHook.programId}
+                    walletPubkey={publicKey?.toBase58() ?? null}
+                    pdaAddress={questHook.pdaAddress}
+                    bump={questHook.pdaBump}
+                  />
+                </div>
               </div>
             )}
           </div>
@@ -204,7 +233,7 @@ export const App: React.FC = () => {
         <div className="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-2">
           <span>Solana Liquidity Vault · Сквозной проект (Недели 8–15)</span>
           <span className="font-mono text-slate-400">
-            Vault Program: <code className="text-[#14F195]">{vaultHook.config.programId}</code>
+            Vault Program: <code className="text-[#14F195]">{vaultHook.programId}</code>
           </span>
         </div>
       </footer>

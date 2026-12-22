@@ -4,14 +4,12 @@ import { Landmark, TrendingUp, Layers, Activity, ExternalLink, ShieldCheck } fro
 
 interface VaultOverviewCardProps {
   vault: VaultData | null;
-  config: any;
 }
 
-export const VaultOverviewCard: React.FC<VaultOverviewCardProps> = ({ vault, config }) => {
+export const VaultOverviewCard: React.FC<VaultOverviewCardProps> = ({ vault }) => {
   const sharePrice = vault ? vault.sharePrice : 1.0;
-  const tvl = vault ? vault.totalVaultTokens : 0;
+  const tvl = vault ? vault.totalValue : 0;
   const totalShares = vault ? vault.totalShares : 0;
-  const feesEarned = vault ? vault.totalFeesEarned : 0;
   const inPosition = vault ? vault.inClmmPosition : false;
 
   return (
@@ -33,7 +31,7 @@ export const VaultOverviewCard: React.FC<VaultOverviewCardProps> = ({ vault, con
                     : "bg-blue-500/10 text-blue-400 border-blue-500/30"
                 }`}
               >
-                {inPosition ? "● CLMM Позиция активна" : "Ожидание депозитов"}
+                {inPosition ? "● CLMM Позиция активна" : "Депозиты открыты"}
               </span>
             </div>
             <p className="text-xs text-slate-400">
@@ -43,7 +41,7 @@ export const VaultOverviewCard: React.FC<VaultOverviewCardProps> = ({ vault, con
         </div>
 
         <a
-          href={`https://explorer.solana.com/address/${config.vaultPda}?cluster=devnet`}
+          href={`https://explorer.solana.com/address/${vault?.address}?cluster=devnet`}
           target="_blank"
           rel="noreferrer"
           className="inline-flex items-center space-x-1.5 px-3 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs text-[#14F195] transition-all self-start sm:self-auto"
@@ -66,7 +64,9 @@ export const VaultOverviewCard: React.FC<VaultOverviewCardProps> = ({ vault, con
             <span className="text-2xl font-black text-white font-mono">{tvl.toFixed(2)}</span>
             <span className="text-xs font-bold text-[#14F195]">USDe</span>
           </div>
-          <span className="text-[10px] text-slate-500 mt-1 block">Всего токенов в общем «котле»</span>
+          <span className="text-[10px] text-slate-500 mt-1 block">
+            {vault ? `${(vault.reserveA + vault.positionA).toFixed(2)} USDe + ${(vault.reserveB + vault.positionB).toFixed(2)} USDC` : "Всего токенов в общем «котле»"}
+          </span>
         </div>
 
         {/* Metric 2: Total Share-Tokens */}
@@ -77,7 +77,7 @@ export const VaultOverviewCard: React.FC<VaultOverviewCardProps> = ({ vault, con
           </div>
           <div className="flex items-baseline space-x-1.5">
             <span className="text-2xl font-black text-white font-mono">{totalShares.toFixed(2)}</span>
-            <span className="text-xs font-bold text-[#9945FF]">{config.shareSymbol}</span>
+            <span className="text-xs font-bold text-[#9945FF]">долей</span>
           </div>
           <span className="text-[10px] text-slate-500 mt-1 block">Квитанции долей пользователей</span>
         </div>
@@ -95,7 +95,7 @@ export const VaultOverviewCard: React.FC<VaultOverviewCardProps> = ({ vault, con
             <span className="text-xs font-bold text-slate-300">USDe</span>
           </div>
           <span className="text-[10px] text-emerald-400/80 mt-1 block">
-            {sharePrice > 1.0 ? `+${((sharePrice - 1) * 100).toFixed(2)}% прирост от комиссий!` : "Базовая цена (1:1)"}
+            {`${sharePrice >= 1 ? "+" : ""}${((sharePrice - 1) * 100).toFixed(2)}% к начальной цене 1:1`}
           </span>
         </div>
 
@@ -106,10 +106,10 @@ export const VaultOverviewCard: React.FC<VaultOverviewCardProps> = ({ vault, con
             <TrendingUp className="w-4 h-4 text-amber-400" />
           </div>
           <div className="flex items-baseline space-x-1.5">
-            <span className="text-2xl font-black text-amber-400 font-mono">{feesEarned.toFixed(2)}</span>
+            <span className="text-2xl font-black text-amber-400 font-mono">{(vault?.feesA ?? 0).toFixed(2)}</span>
             <span className="text-xs font-bold text-slate-400">USDe</span>
           </div>
-          <span className="text-[10px] text-slate-500 mt-1 block">Доход от пула Raydium CLMM</span>
+          <span className="text-[10px] text-slate-500 mt-1 block">и {(vault?.feesB ?? 0).toFixed(2)} USDC</span>
         </div>
       </div>
     </div>

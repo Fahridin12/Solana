@@ -1,17 +1,21 @@
-import { useCallback, useEffect, useState } from "react";
-import { useConnection, useWallet } from "@solana/wallet-adapter-react";
-import { PublicKey, SystemProgram, LAMPORTS_PER_SOL } from "@solana/web3.js";
-import { Program, AnchorProvider, BN, Idl } from "@coral-xyz/anchor";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { useAnchorWallet, useConnection } from "@solana/wallet-adapter-react";
+import { PublicKey, SystemProgram, TransactionInstruction } from "@solana/web3.js";
+import { AnchorProvider, Program } from "@anchor-lang/core";
+import BN from "bn.js";
 import {
   getAssociatedTokenAddressSync,
-  createAssociatedTokenAccountInstruction,
+  createAssociatedTokenAccountIdempotentInstruction,
   getAccount,
   TOKEN_PROGRAM_ID,
-  ASSOCIATED_TOKEN_PROGRAM_ID,
 } from "@solana/spl-token";
 
 import idl from "../idl/solquest.json";
 import appConfig from "../config.json";
+import { errorText, sendTx } from "../lib/tx";
+
+const programId = new PublicKey(idl.address);
+const rewardMint = new PublicKey(appConfig.rewardMint);
 
 export interface ProfileData {
   authority: string;
@@ -26,18 +30,15 @@ export interface ProfileData {
 
 export function useSolQuest() {
   const { connection } = useConnection();
-  const wallet = useWallet();
+  const wallet = useAnchorWallet();
 
   const [loading, setLoading] = useState(false);
-  const [solBalance, setSolBalance] = useState<number | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const [profile, setProfile] = useState<ProfileData | null>(null);
   const [pdaAddress, setPdaAddress] = useState<string | null>(null);
   const [pdaBump, setPdaBump] = useState<number | null>(null);
   const [tokenBalance, setTokenBalance] = useState<number>(0);
   const [claimableRewards, setClaimableRewards] = useState<number>(0);
-
-  const programId = new PublicKey(appConfig.programId);
-  const rewardMint = new PublicKey(appConfig.rewardMint);
 
   // Derive PDAs
   const getProfilePda = useCallback(
@@ -47,7 +48,7 @@ export function useSolQuest() {
         programId
       );
     },
-    [programId]
+    []
   );
 
   const getConfigPda = useCallback(() => {
@@ -55,36 +56,39 @@ export function useSolQuest() {
       [Buffer.from("solquest-config")],
       programId
     );
-  }, [programId]);
+  }, []);
 
   const getMintAuthorityPda = useCallback(() => {
     return PublicKey.findProgramAddressSync(
       [Buffer.from("mint-authority")],
       programId
     );
-  }, [programId]);
+  }, []);
 
-  const getProvider = useCallback(() => {
-    if (!wallet.publicKey || !wallet.signTransaction || !wallet.signAllTransactions) {
-      return null;
-    }
-    return new AnchorProvider(
-      connection,
-      wallet as any,
-      AnchorProvider.defaultOptions()
-    );
+  const program = useMemo(() => {
+    if (!wallet) return null;
+    const provider = new AnchorProvider(connection, wallet, { commitment: "confirmed" });
+    return new Program<any>(idl as any, provider);
   }, [connection, wallet]);
 
-  const getProgram = useCallback(() => {
-    const provider = getProvider();
-    if (!provider) return null;
-    return new Program(idl as Idl, programId, provider);
-  }, [getProvider, programId]);
+  /** Send, refresh and return the signature. Errors go to the banner. */
+  const run = async (build: (p: Program<any>, user: PublicKey) => Promise<TransactionInstruction[]>) => {
+    if (!program || !wallet) throw new Error("Кошелёк не подключён");
+    setError(null);
+    try {
+      const tx = await sendTx(program.provider as AnchorProvider, await build(program, wallet.publicKey));
+      await fetchData();
+      return tx;
+    } catch (e) {
+      console.error(e);
+      setError(errorText(e));
+      throw e;
+    }
+  };
 
   // Fetch all user on-chain data
   const fetchData = useCallback(async () => {
-    if (!wallet.publicKey) {
-      setSolBalance(null);
+    if (!wallet) {
       setProfile(null);
       setPdaAddress(null);
       setPdaBump(null);
@@ -96,19 +100,14 @@ export function useSolQuest() {
     try {
       setLoading(true);
 
-      // 1. Fetch SOL balance
-      const lamports = await connection.getBalance(wallet.publicKey);
-      setSolBalance(lamports / LAMPORTS_PER_SOL);
-
       // 2. Fetch User Profile PDA
       const [profilePda, bump] = getProfilePda(wallet.publicKey);
       setPdaAddress(profilePda.toBase58());
       setPdaBump(bump);
 
-      const program = getProgram();
       if (program) {
         try {
-          const profileAcc: any = await program.account.userProfile.fetch(profilePda);
+          const profileAcc: any = await (program.account as any).userProfile.fetch(profilePda);
           if (profileAcc) {
             const counter = profileAcc.counter ? profileAcc.counter.toNumber() : 0;
             const xp = profileAcc.xp ? profileAcc.xp.toNumber() : 0;
@@ -151,116 +150,74 @@ export function useSolQuest() {
     } finally {
       setLoading(false);
     }
-  }, [wallet.publicKey, connection, getProfilePda, getProgram, rewardMint]);
+  }, [wallet, connection, getProfilePda, program]);
 
   useEffect(() => {
     fetchData();
   }, [fetchData]);
 
+  const ata = (owner: PublicKey) => getAssociatedTokenAddressSync(rewardMint, owner);
+  const ensureAta = (payer: PublicKey, owner: PublicKey) =>
+    createAssociatedTokenAccountIdempotentInstruction(payer, ata(owner), owner, rewardMint);
+
   // Initialize Profile (Week 6)
-  const createProfile = async (username: string, bio: string) => {
-    const program = getProgram();
-    if (!program || !wallet.publicKey) throw new Error("Wallet not connected");
-
-    const [profilePda] = getProfilePda(wallet.publicKey);
-    const [configPda] = getConfigPda();
-
-    const tx = await program.methods
-      .initProfile(username, bio)
-      .accounts({
-        profile: profilePda,
-        config: configPda,
-        authority: wallet.publicKey,
-        systemProgram: SystemProgram.programId,
-      })
-      .rpc();
-
-    await connection.confirmTransaction(tx, "confirmed");
-    await fetchData();
-    return tx;
-  };
+  const createProfile = (username: string, bio: string) =>
+    run(async (p, user) => [
+      await p.methods
+        .initProfile(username, bio)
+        .accountsPartial({
+          profile: getProfilePda(user)[0],
+          config: getConfigPda()[0],
+          authority: user,
+          systemProgram: SystemProgram.programId,
+        })
+        .instruction(),
+    ]);
 
   // Increment Counter (Week 5)
-  const incrementCounter = async () => {
-    const program = getProgram();
-    if (!program || !wallet.publicKey) throw new Error("Wallet not connected");
-
-    const [profilePda] = getProfilePda(wallet.publicKey);
-    const [configPda] = getConfigPda();
-
-    const tx = await program.methods
-      .incrementCounter()
-      .accounts({
-        profile: profilePda,
-        config: configPda,
-        authority: wallet.publicKey,
-      })
-      .rpc();
-
-    await connection.confirmTransaction(tx, "confirmed");
-    await fetchData();
-    return tx;
-  };
+  const incrementCounter = () =>
+    run(async (p, user) => [
+      await p.methods
+        .incrementCounter()
+        .accountsPartial({ profile: getProfilePda(user)[0], config: getConfigPda()[0], authority: user })
+        .instruction(),
+    ]);
 
   // Claim SPL Rewards via CPI Mint (Week 7)
-  const claimRewards = async (amountTokens: number) => {
-    const program = getProgram();
-    if (!program || !wallet.publicKey) throw new Error("Wallet not connected");
-
-    const [profilePda] = getProfilePda(wallet.publicKey);
-    const [configPda] = getConfigPda();
-    const [mintAuthPda] = getMintAuthorityPda();
-    const userAta = getAssociatedTokenAddressSync(rewardMint, wallet.publicKey);
-
-    const baseAmount = new BN(Math.floor(amountTokens * 1e6));
-
-    const tx = await program.methods
-      .claimReward(baseAmount)
-      .accounts({
-        profile: profilePda,
-        config: configPda,
-        rewardMint: rewardMint,
-        mintAuthority: mintAuthPda,
-        userTokenAccount: userAta,
-        authority: wallet.publicKey,
-        tokenProgram: TOKEN_PROGRAM_ID,
-      })
-      .rpc();
-
-    await connection.confirmTransaction(tx, "confirmed");
-    await fetchData();
-    return tx;
-  };
+  const claimRewards = (amountTokens: number) =>
+    run(async (p, user) => [
+      ensureAta(user, user),
+      await p.methods
+        .claimReward(new BN(Math.round(amountTokens * 1e6)))
+        .accountsPartial({
+          profile: getProfilePda(user)[0],
+          config: getConfigPda()[0],
+          rewardMint,
+          mintAuthority: getMintAuthorityPda()[0],
+          userTokenAccount: ata(user),
+          authority: user,
+          tokenProgram: TOKEN_PROGRAM_ID,
+        })
+        .instruction(),
+    ]);
 
   // Transfer SPL Tokens (Week 7)
-  const transferRewards = async (recipientAddress: string, amountTokens: number) => {
-    const program = getProgram();
-    if (!program || !wallet.publicKey) throw new Error("Wallet not connected");
-
-    const recipientPubkey = new PublicKey(recipientAddress);
-    const fromAta = getAssociatedTokenAddressSync(rewardMint, wallet.publicKey);
-    const toAta = getAssociatedTokenAddressSync(rewardMint, recipientPubkey);
-
-    const baseAmount = new BN(Math.floor(amountTokens * 1e6));
-
-    const tx = await program.methods
-      .transferReward(baseAmount)
-      .accounts({
-        from: fromAta,
-        to: toAta,
-        authority: wallet.publicKey,
-        tokenProgram: TOKEN_PROGRAM_ID,
-      })
-      .rpc();
-
-    await connection.confirmTransaction(tx, "confirmed");
-    await fetchData();
-    return tx;
-  };
+  const transferRewards = (recipientAddress: string, amountTokens: number) =>
+    run(async (p, user) => {
+      const recipient = new PublicKey(recipientAddress);
+      return [
+        ensureAta(user, recipient),
+        await p.methods
+          .transferReward(new BN(Math.round(amountTokens * 1e6)))
+          .accountsPartial({ from: ata(user), to: ata(recipient), authority: user, tokenProgram: TOKEN_PROGRAM_ID })
+          .instruction(),
+      ];
+    });
 
   return {
     loading,
-    solBalance,
+    error,
+    clearError: () => setError(null),
     profile,
     pdaAddress,
     pdaBump,

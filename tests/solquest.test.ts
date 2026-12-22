@@ -1,23 +1,15 @@
-import * as anchor from "@coral-xyz/anchor";
-import { Program } from "@coral-xyz/anchor";
-import {
-  createMint,
-  getAssociatedTokenAddressSync,
-  getOrCreateAssociatedTokenAccount,
-  getAccount,
-  TOKEN_PROGRAM_ID,
-} from "@solana/spl-token";
-import { Keypair, PublicKey, SystemProgram } from "@solana/web3.js";
+import * as anchor from "@anchor-lang/core";
+import { getAccount, getOrCreateAssociatedTokenAccount, TOKEN_PROGRAM_ID } from "@solana/spl-token";
+import { Keypair, LAMPORTS_PER_SOL, PublicKey, SystemProgram } from "@solana/web3.js";
+import BN from "bn.js";
 import { expect } from "chai";
+import { createMint, loadKeypair, programs, send } from "../scripts/common";
 
-describe("SolQuest Unified Test Suite (Weeks 4-7)", () => {
-  const provider = anchor.AnchorProvider.env();
-  anchor.setProvider(provider);
-
-  // SolQuest Program interface
-  const program = anchor.workspace.Solquest as Program<any>;
-  const admin = (provider.wallet as any).payer as Keypair;
-
+describe("SolQuest (weeks 4-7)", () => {
+  const admin = loadKeypair();
+  const program = programs(admin).solquest as anchor.Program<any>;
+  const provider = program.provider;
+  const accounts = program.account as any;
   const alice = Keypair.generate();
   const bob = Keypair.generate();
 
@@ -28,14 +20,15 @@ describe("SolQuest Unified Test Suite (Weeks 4-7)", () => {
   let aliceTokenAccount: PublicKey;
   let bobTokenAccount: PublicKey;
 
-  const REWARD_PER_INCREMENT = new anchor.BN(10 * 10 ** 6); // 10 tokens (with 6 decimals)
+  const REWARD_PER_INCREMENT = new BN(10 * 10 ** 6); // 10 tokens (with 6 decimals)
 
   before(async () => {
-    // Airdrop SOL to test users Alice and Bob
-    const airdropAlice = await provider.connection.requestAirdrop(alice.publicKey, 2 * anchor.web3.LAMPORTS_PER_SOL);
-    const airdropBob = await provider.connection.requestAirdrop(bob.publicKey, 2 * anchor.web3.LAMPORTS_PER_SOL);
-    await provider.connection.confirmTransaction(airdropAlice);
-    await provider.connection.confirmTransaction(airdropBob);
+    await send(
+      [alice, bob].map((k) =>
+        SystemProgram.transfer({ fromPubkey: admin.publicKey, toPubkey: k.publicKey, lamports: LAMPORTS_PER_SOL }),
+      ),
+      [admin],
+    );
 
     // Derive PDA addresses
     [configPda] = PublicKey.findProgramAddressSync(
@@ -54,13 +47,7 @@ describe("SolQuest Unified Test Suite (Weeks 4-7)", () => {
     );
 
     // Create the SPL Token Mint where mint authority is the PDA! (Week 7)
-    rewardMint = await createMint(
-      provider.connection,
-      admin,
-      mintAuthorityPda, // PDA holds mint authority
-      null,             // Freeze authority
-      6                 // 6 decimals
-    );
+    rewardMint = await createMint(admin, mintAuthorityPda);
 
     console.log("Reward Mint created at:", rewardMint.toBase58());
     console.log("Mint Authority PDA:", mintAuthorityPda.toBase58());
@@ -69,7 +56,7 @@ describe("SolQuest Unified Test Suite (Weeks 4-7)", () => {
   it("Step 1 (Week 4 & Config): Initializes SolQuest protocol config", async () => {
     await program.methods
       .initializeConfig(REWARD_PER_INCREMENT)
-      .accounts({
+      .accountsPartial({
         config: configPda,
         rewardMint: rewardMint,
         mintAuthority: mintAuthorityPda,
@@ -79,7 +66,7 @@ describe("SolQuest Unified Test Suite (Weeks 4-7)", () => {
       .signers([admin])
       .rpc();
 
-    const configAccount = await program.account.programConfig.fetch(configPda);
+    const configAccount = await accounts.programConfig.fetch(configPda);
     expect(configAccount.admin.toBase58()).to.equal(admin.publicKey.toBase58());
     expect(configAccount.rewardMint.toBase58()).to.equal(rewardMint.toBase58());
     expect(configAccount.totalProfiles.toNumber()).to.equal(0);
@@ -92,7 +79,7 @@ describe("SolQuest Unified Test Suite (Weeks 4-7)", () => {
 
     await program.methods
       .initProfile(username, bio)
-      .accounts({
+      .accountsPartial({
         profile: aliceProfilePda,
         config: configPda,
         authority: alice.publicKey,
@@ -101,7 +88,7 @@ describe("SolQuest Unified Test Suite (Weeks 4-7)", () => {
       .signers([alice])
       .rpc();
 
-    const profile = await program.account.userProfile.fetch(aliceProfilePda);
+    const profile = await accounts.userProfile.fetch(aliceProfilePda);
     expect(profile.authority.toBase58()).to.equal(alice.publicKey.toBase58());
     expect(profile.username).to.equal(username);
     expect(profile.bio).to.equal(bio);
@@ -110,7 +97,7 @@ describe("SolQuest Unified Test Suite (Weeks 4-7)", () => {
     expect(profile.level).to.equal(1);
     expect(profile.tokensClaimed.toNumber()).to.equal(0);
 
-    const config = await program.account.programConfig.fetch(configPda);
+    const config = await accounts.programConfig.fetch(configPda);
     expect(config.totalProfiles.toNumber()).to.equal(1);
   });
 
@@ -118,7 +105,7 @@ describe("SolQuest Unified Test Suite (Weeks 4-7)", () => {
     // First increment
     await program.methods
       .incrementCounter()
-      .accounts({
+      .accountsPartial({
         profile: aliceProfilePda,
         config: configPda,
         authority: alice.publicKey,
@@ -126,14 +113,14 @@ describe("SolQuest Unified Test Suite (Weeks 4-7)", () => {
       .signers([alice])
       .rpc();
 
-    let profile = await program.account.userProfile.fetch(aliceProfilePda);
+    let profile = await accounts.userProfile.fetch(aliceProfilePda);
     expect(profile.counter.toNumber()).to.equal(1);
     expect(profile.xp.toNumber()).to.equal(100);
 
     // Second increment
     await program.methods
       .incrementCounter()
-      .accounts({
+      .accountsPartial({
         profile: aliceProfilePda,
         config: configPda,
         authority: alice.publicKey,
@@ -141,11 +128,11 @@ describe("SolQuest Unified Test Suite (Weeks 4-7)", () => {
       .signers([alice])
       .rpc();
 
-    profile = await program.account.userProfile.fetch(aliceProfilePda);
+    profile = await accounts.userProfile.fetch(aliceProfilePda);
     expect(profile.counter.toNumber()).to.equal(2);
     expect(profile.xp.toNumber()).to.equal(200);
 
-    const config = await program.account.programConfig.fetch(configPda);
+    const config = await accounts.programConfig.fetch(configPda);
     expect(config.totalIncrements.toNumber()).to.equal(2);
   });
 
@@ -160,11 +147,11 @@ describe("SolQuest Unified Test Suite (Weeks 4-7)", () => {
     aliceTokenAccount = aliceAta.address;
 
     // Alice has counter=2, reward_per_increment = 10 tokens. Max claimable = 20 tokens.
-    const claimAmount = new anchor.BN(15 * 10 ** 6); // Claim 15 tokens
+    const claimAmount = new BN(15 * 10 ** 6); // Claim 15 tokens
 
     await program.methods
       .claimReward(claimAmount)
-      .accounts({
+      .accountsPartial({
         profile: aliceProfilePda,
         config: configPda,
         rewardMint: rewardMint,
@@ -179,7 +166,7 @@ describe("SolQuest Unified Test Suite (Weeks 4-7)", () => {
     const tokenBal = await getAccount(provider.connection, aliceTokenAccount);
     expect(Number(tokenBal.amount)).to.equal(15 * 10 ** 6);
 
-    const profile = await program.account.userProfile.fetch(aliceProfilePda);
+    const profile = await accounts.userProfile.fetch(aliceProfilePda);
     expect(profile.tokensClaimed.toNumber()).to.equal(15 * 10 ** 6);
   });
 
@@ -192,11 +179,11 @@ describe("SolQuest Unified Test Suite (Weeks 4-7)", () => {
     );
     bobTokenAccount = bobAta.address;
 
-    const transferAmount = new anchor.BN(5 * 10 ** 6); // 5 tokens
+    const transferAmount = new BN(5 * 10 ** 6); // 5 tokens
 
     await program.methods
       .transferReward(transferAmount)
-      .accounts({
+      .accountsPartial({
         from: aliceTokenAccount,
         to: bobTokenAccount,
         authority: alice.publicKey,

@@ -1,209 +1,221 @@
 import React, { useState } from "react";
+import { ArrowRightLeft, Briefcase, Coins, ExternalLink, SlidersHorizontal, Users } from "lucide-react";
 import { VaultData } from "../hooks/useLiquidityVault";
-import {
-  SlidersHorizontal,
-  ArrowRightLeft,
-  Briefcase,
-  Coins,
-  Unlock,
-  RefreshCw,
-  CheckCircle2,
-  ExternalLink,
-  ShieldAlert,
-} from "lucide-react";
+import { sqrtPriceAtTick } from "../lib/raydium";
 
-interface RaydiumClmmSectionProps {
+interface Props {
   vault: VaultData | null;
-  config: any;
+  isAdmin: boolean;
+  tokenABalance: number;
+  onSwap: (amount: number, aToB: boolean, slippage: number) => Promise<string>;
+  onOpen: () => Promise<string>;
+  onCollect: () => Promise<string>;
+  onClose: (slippage: number) => Promise<string>;
+  onTrade: (amount: number, slippage: number) => Promise<string>;
 }
 
-export const RaydiumClmmSection: React.FC<RaydiumClmmSectionProps> = ({ vault, config }) => {
+const button = "w-full font-bold text-xs py-2.5 rounded-lg transition-all disabled:opacity-40 disabled:cursor-not-allowed";
+const input = "w-full bg-[#0c0d14] border border-white/10 rounded-lg px-2.5 py-1.5 text-xs text-white";
+
+export const RaydiumClmmSection: React.FC<Props> = (props) => {
+  const { vault, isAdmin, tokenABalance } = props;
   const [slippage, setSlippage] = useState("1.0");
-  const [swapAmount, setSwapAmount] = useState("100");
-  const [feeAmount, setFeeAmount] = useState("50");
-  const [submitting, setSubmitting] = useState(false);
-  const [lastTx, setLastTx] = useState<string | null>(null);
-  const [actionNotice, setActionNotice] = useState<string | null>(null);
+  const [swapAmount, setSwapAmount] = useState("");
+  const [aToB, setAToB] = useState(true);
+  const [tradeAmount, setTradeAmount] = useState("3000");
+  const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState<{ text: string; tx: string } | null>(null);
 
-  const inPosition = vault ? vault.inClmmPosition : false;
-
-  const handleSimulateSwap = () => {
-    setSubmitting(true);
-    setTimeout(() => {
-      setSubmitting(false);
-      setLastTx("5Qx9Z...raydiumSwapTx");
-      setActionNotice(`Неделя 12: Swap ${swapAmount} USDe -> USDC через Raydium CLMM выполнен с проскальзыванием <${slippage}%!`);
-    }, 1000);
+  const act = async (text: string, action: () => Promise<string>) => {
+    setBusy(true);
+    setDone(null);
+    try {
+      setDone({ text, tx: await action() });
+    } catch {
+      // the error is already shown in the banner
+    } finally {
+      setBusy(false);
+    }
   };
 
-  const handleSimulateOpenPosition = () => {
-    setSubmitting(true);
-    setTimeout(() => {
-      setSubmitting(false);
-      setLastTx("3Ty8M...openPositionTx");
-      setActionNotice("Неделя 13: Позиция в диапазоне [-100, +100] успешно открыта! Vault стал LP провайдером.");
-    }, 1000);
-  };
-
-  const handleSimulateCollectFees = () => {
-    setSubmitting(true);
-    setTimeout(() => {
-      setSubmitting(false);
-      setLastTx("4Zw7K...collectFeesTx");
-      setActionNotice(`Неделя 13: Собрано ${feeAmount} USDe комиссий! Доля каждого вкладчика выросла.`);
-    }, 1000);
-  };
-
-  const handleSimulateClosePosition = () => {
-    setSubmitting(true);
-    setTimeout(() => {
-      setSubmitting(false);
-      setLastTx("7Lk2P...closePositionTx");
-      setActionNotice("Неделя 13: Позиция закрыта. Ликвидность вернулась в vault. Пользователи могут выводить средства.");
-    }, 1000);
-  };
+  const slip = Math.min(Math.max(parseFloat(slippage) || 0, 0), 50) / 100;
+  const inPosition = !!vault?.inClmmPosition;
+  const reserve = vault ? (aToB ? vault.reserveA : vault.reserveB) : 0;
+  const amount = parseFloat(swapAmount) || 0;
+  const trade = parseFloat(tradeAmount) || 0;
+  const blocked = busy || !isAdmin || !vault;
+  const price = (tick: number) => (sqrtPriceAtTick(tick) ** 2).toFixed(3);
 
   return (
-    <div className="bg-[#151722] border border-white/10 rounded-2xl p-6 relative overflow-hidden">
+    <div className="bg-[#151722] border border-white/10 rounded-2xl p-6">
       <div className="flex items-center justify-between mb-4">
         <div className="flex items-center space-x-2">
           <SlidersHorizontal className="w-5 h-5 text-amber-400" />
-          <h3 className="font-bold text-lg text-white">Raydium CLMM & Управление (Недели 11–13)</h3>
+          <h3 className="font-bold text-lg text-white">Raydium CLMM (недели 11–13)</h3>
         </div>
         <span className="text-xs px-2.5 py-1 rounded-md bg-amber-500/10 text-amber-400 border border-amber-500/20 font-bold">
-          Панель Администратора
+          {isAdmin ? "Вы администратор" : "Только для администратора"}
         </span>
       </div>
 
-      <p className="text-xs text-slate-400 mb-5">
-        Администратор управляет средствами хранилища: ребалансирует токены обменом через Raydium CLMM пул, размещает средства в ценовом коридоре и собирает накопленные торговые комиссии.
-      </p>
-
-      {/* CLMM Parameters Cards (Week 11) */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-6 text-xs font-mono">
+      <div className="grid grid-cols-3 gap-3 mb-5 text-xs">
         <div className="bg-[#0c0d14] border border-white/5 rounded-xl p-3">
-          <span className="text-slate-400 block text-[10px] font-sans">Пул ликвидности (Week 11)</span>
-          <span className="font-bold text-white text-sm">USDe / USDC</span>
-          <span className="text-[10px] text-slate-500 block mt-0.5">Raydium Devnet CLMM</span>
+          <span className="text-slate-400 block text-[10px]">Цена в пуле</span>
+          <span className="font-bold text-white font-mono">{vault ? vault.poolPrice.toFixed(4) : "—"}</span>
+          <span className="text-[10px] text-slate-500 block">USDC за 1 USDe</span>
         </div>
         <div className="bg-[#0c0d14] border border-white/5 rounded-xl p-3">
-          <span className="text-slate-400 block text-[10px] font-sans">Ценовой диапазон (Ticks)</span>
-          <span className="font-bold text-[#14F195] text-sm">[-100, +100]</span>
-          <span className="text-[10px] text-slate-500 block mt-0.5">±1.00% вокруг паритета</span>
+          <span className="text-slate-400 block text-[10px]">Диапазон позиции</span>
+          <span className="font-bold text-[#14F195] font-mono">
+            {vault && inPosition ? `${price(vault.tickLower)} – ${price(vault.tickUpper)}` : "нет позиции"}
+          </span>
+          <span className="text-[10px] text-slate-500 block">
+            {vault && inPosition ? `ticks ${vault.tickLower} … ${vault.tickUpper}` : "откроется ±600 ticks (≈ ±6%)"}
+          </span>
         </div>
-        <div className="bg-[#0c0d14] border border-white/5 rounded-xl p-3">
-          <span className="text-slate-400 block text-[10px] font-sans">Защита от проскальзывания</span>
-          <span className="font-bold text-[#9945FF] text-sm">Slippage &lt; {slippage}%</span>
-          <span className="text-[10px] text-slate-500 block mt-0.5">min_amount_out guard</span>
-        </div>
+        <label className="bg-[#0c0d14] border border-white/5 rounded-xl p-3">
+          <span className="text-slate-400 block text-[10px]">Проскальзывание, %</span>
+          <input
+            type="number"
+            step="0.1"
+            min="0"
+            value={slippage}
+            onChange={(e) => setSlippage(e.target.value)}
+            className="w-full bg-transparent font-bold text-[#9945FF] font-mono outline-none"
+          />
+          <span className="text-[10px] text-slate-500 block">не больше этого</span>
+        </label>
       </div>
 
-      {/* Action Controls Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        {/* Action 1: Raydium Swap (Week 12) */}
-        <div className="bg-white/5 border border-white/5 rounded-xl p-4 flex flex-col justify-between">
-          <div>
-            <div className="flex items-center space-x-2 text-xs font-bold text-white mb-2">
-              <ArrowRightLeft className="w-4 h-4 text-sky-400" />
-              <span>Неделя 12: Swap через Raydium</span>
-            </div>
-            <p className="text-[11px] text-slate-400 mb-3">
-              Обмен токенов хранилища для приведения к нужной пропорции перед открытием позиции в пуле.
-            </p>
-            <div className="flex space-x-2 mb-3">
-              <input
-                type="number"
-                value={swapAmount}
-                onChange={(e) => setSwapAmount(e.target.value)}
-                placeholder="Сумма"
-                className="w-1/2 bg-[#0c0d14] border border-white/10 rounded-lg px-2.5 py-1.5 text-xs text-white"
-              />
-              <input
-                type="number"
-                step="0.1"
-                value={slippage}
-                onChange={(e) => setSlippage(e.target.value)}
-                placeholder="Slippage %"
-                className="w-1/2 bg-[#0c0d14] border border-white/10 rounded-lg px-2.5 py-1.5 text-xs text-white"
-              />
-            </div>
+        <div className="bg-white/5 border border-white/5 rounded-xl p-4 space-y-3">
+          <div className="flex items-center space-x-2 text-xs font-bold text-white">
+            <ArrowRightLeft className="w-4 h-4 text-sky-400" />
+            <span>1. Обмен средств vault</span>
           </div>
-          <button
-            onClick={handleSimulateSwap}
-            disabled={submitting}
-            className="w-full bg-sky-500 hover:bg-sky-400 text-black font-bold text-xs py-2 rounded-lg transition-all"
-          >
-            {submitting ? "Выполняется..." : "Выполнить Swap"}
-          </button>
-        </div>
-
-        {/* Action 2: Open / Close CLMM Position (Week 13) */}
-        <div className="bg-white/5 border border-white/5 rounded-xl p-4 flex flex-col justify-between">
-          <div>
-            <div className="flex items-center space-x-2 text-xs font-bold text-white mb-2">
-              <Briefcase className="w-4 h-4 text-amber-400" />
-              <span>Неделя 13: Позиция в CLMM</span>
-            </div>
-            <p className="text-[11px] text-slate-400 mb-3">
-              Размещение средств хранилища в выбранном ценовом коридоре пула или их возврат обратно.
-            </p>
+          <div className="flex space-x-2 text-[11px]">
+            {[true, false].map((dir) => (
+              <button
+                key={String(dir)}
+                onClick={() => {
+                  setAToB(dir);
+                  setSwapAmount("");
+                }}
+                className={`flex-1 rounded-lg py-1.5 font-bold ${aToB === dir ? "bg-sky-500 text-black" : "bg-white/5 text-slate-400"}`}
+              >
+                {dir ? "USDe → USDC" : "USDC → USDe"}
+              </button>
+            ))}
           </div>
           <div className="flex space-x-2">
-            {!inPosition ? (
-              <button
-                onClick={handleSimulateOpenPosition}
-                disabled={submitting}
-                className="w-full bg-amber-500 hover:bg-amber-400 text-black font-bold text-xs py-2 rounded-lg transition-all"
-              >
-                Открыть позицию (LP)
-              </button>
-            ) : (
-              <button
-                onClick={handleSimulateClosePosition}
-                disabled={submitting}
-                className="w-full bg-rose-500 hover:bg-rose-400 text-white font-bold text-xs py-2 rounded-lg transition-all"
-              >
-                Закрыть позицию
-              </button>
-            )}
-          </div>
-        </div>
-
-        {/* Action 3: Collect Fees (Week 13) */}
-        <div className="sm:col-span-2 bg-gradient-to-r from-emerald-500/10 to-teal-500/10 border border-emerald-500/20 rounded-xl p-4 flex flex-col sm:flex-row items-center justify-between gap-3">
-          <div>
-            <div className="flex items-center space-x-2 text-xs font-bold text-emerald-400">
-              <Coins className="w-4 h-4" />
-              <span>Неделя 13: Собрать комиссии (Collect Fees)</span>
-            </div>
-            <p className="text-[11px] text-slate-400 mt-1">
-              Комиссии поступают в общий котёл, увеличивая стоимость каждого share-токена для всех вкладчиков.
-            </p>
+            <input
+              type="number"
+              step="any"
+              placeholder={`в резерве ${reserve.toFixed(2)}`}
+              value={swapAmount}
+              onChange={(e) => setSwapAmount(e.target.value)}
+              className={input}
+            />
+            <button
+              onClick={() => setSwapAmount(aToB ? (Math.floor(reserve * 5e5) / 1e6).toString() : reserve.toString())}
+              className="px-2 rounded-lg bg-white/10 text-[10px] font-bold text-slate-300 whitespace-nowrap"
+            >
+              {aToB ? "Половина" : "Всё"}
+            </button>
           </div>
           <button
-            onClick={handleSimulateCollectFees}
-            disabled={submitting}
-            className="w-full sm:w-auto px-5 py-2.5 bg-emerald-400 hover:bg-emerald-300 text-black font-extrabold text-xs rounded-xl transition-all shadow-lg shadow-emerald-400/20"
+            onClick={() => act("Обмен через Raydium выполнен", () => props.onSwap(amount, aToB, slip))}
+            disabled={blocked || inPosition || amount <= 0 || amount > reserve}
+            className={`${button} bg-sky-500 hover:bg-sky-400 text-black`}
           >
-            Собрать комиссии в Vault
+            Обменять
+          </button>
+        </div>
+
+        <div className="bg-white/5 border border-white/5 rounded-xl p-4 flex flex-col justify-between space-y-3">
+          <div className="flex items-center space-x-2 text-xs font-bold text-white">
+            <Briefcase className="w-4 h-4 text-amber-400" />
+            <span>2. Позиция в пуле</span>
+          </div>
+          <p className="text-[11px] text-slate-400">
+            {vault && inPosition
+              ? `В позиции ${vault.positionA.toFixed(2)} USDe и ${vault.positionB.toFixed(2)} USDC. Депозиты и вывод на паузе.`
+              : "Нужны оба токена, поэтому сначала обменяйте половину. Средства встанут вокруг текущей цены."}
+          </p>
+          {inPosition ? (
+            <button
+              onClick={() => act("Позиция закрыта, vault открыт для вывода", () => props.onClose(slip))}
+              disabled={blocked}
+              className={`${button} bg-rose-500 hover:bg-rose-400 text-white`}
+            >
+              Закрыть позицию
+            </button>
+          ) : (
+            <button
+              onClick={() => act("Позиция открыта", props.onOpen)}
+              disabled={blocked || !vault || vault.reserveA <= 0 || vault.reserveB <= 0}
+              className={`${button} bg-amber-500 hover:bg-amber-400 text-black`}
+            >
+              Открыть позицию
+            </button>
+          )}
+        </div>
+
+        <div className="bg-white/5 border border-white/5 rounded-xl p-4 space-y-3">
+          <div className="flex items-center space-x-2 text-xs font-bold text-white">
+            <Users className="w-4 h-4 text-[#9945FF]" />
+            <span>3. Сделка обычного трейдера</span>
+          </div>
+          <p className="text-[11px] text-slate-400">
+            Ваш кошелёк продаёт USDe и тут же покупает обратно. Пул берёт 0,25% с каждой сделки, часть достаётся vault.
+          </p>
+          <input
+            type="number"
+            step="any"
+            value={tradeAmount}
+            onChange={(e) => setTradeAmount(e.target.value)}
+            className={input}
+          />
+          <button
+            onClick={() => act("Сделка прошла, комиссия осталась в пуле", () => props.onTrade(trade, Math.max(slip, 0.01)))}
+            disabled={busy || !vault || trade <= 0 || trade > tokenABalance}
+            className={`${button} bg-[#9945FF] hover:opacity-90 text-white`}
+          >
+            Поторговать в пуле
+          </button>
+        </div>
+
+        <div className="bg-emerald-500/10 border border-emerald-500/20 rounded-xl p-4 flex flex-col justify-between space-y-3">
+          <div className="flex items-center space-x-2 text-xs font-bold text-emerald-400">
+            <Coins className="w-4 h-4" />
+            <span>4. Комиссии</span>
+          </div>
+          <p className="text-[11px] text-slate-400">
+            Собранное попадает в vault, а число share-токенов не меняется, поэтому каждая доля дорожает.
+          </p>
+          <button
+            onClick={() => act("Комиссии собраны в vault", props.onCollect)}
+            disabled={blocked || !inPosition}
+            className={`${button} bg-emerald-400 hover:bg-emerald-300 text-black`}
+          >
+            Собрать комиссии
           </button>
         </div>
       </div>
 
-      {actionNotice && (
+      {busy && <p className="mt-4 text-xs text-slate-400">Подтвердите транзакцию в кошельке и дождитесь сети…</p>}
+      {done && (
         <div className="mt-4 p-3 bg-emerald-500/10 border border-emerald-500/30 rounded-xl text-xs text-emerald-300 flex items-center justify-between">
-          <span>{actionNotice}</span>
-          {lastTx && (
-            <a
-              href={`https://explorer.solana.com/tx/${lastTx}?cluster=devnet`}
-              target="_blank"
-              rel="noreferrer"
-              className="text-[#14F195] underline flex items-center space-x-1"
-            >
-              <span>Explorer</span>
-              <ExternalLink className="w-3 h-3" />
-            </a>
-          )}
+          <span>{done.text}</span>
+          <a
+            href={`https://explorer.solana.com/tx/${done.tx}?cluster=devnet`}
+            target="_blank"
+            rel="noreferrer"
+            className="text-[#14F195] underline flex items-center space-x-1"
+          >
+            <span>Explorer</span>
+            <ExternalLink className="w-3 h-3" />
+          </a>
         </div>
       )}
     </div>

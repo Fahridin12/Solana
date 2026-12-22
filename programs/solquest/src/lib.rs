@@ -6,7 +6,7 @@ pub mod state;
 
 use instructions::*;
 
-declare_id!("SQst111111111111111111111111111111111111111");
+declare_id!("9KTUfdFjZNnaXnQ6et2foytC3xtE2fD5E12dKuDhTVyC");
 
 #[program]
 pub mod solquest {

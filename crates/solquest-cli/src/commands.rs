@@ -1,7 +1,6 @@
 use anyhow::{Context, Result};
 use borsh::{BorshDeserialize, BorshSerialize};
 use colored::Colorize;
-use solana_client::rpc_client::RpcClient;
 use solana_sdk::{
     instruction::{AccountMeta, Instruction},
     message::Message,
@@ -111,7 +110,7 @@ pub fn init_profile(
         data: ix_data,
     };
 
-    send_and_confirm_tx(rpc_url, &payer, instruction, "Profile Initialization")?;
+    send_and_confirm_tx(rpc_url, &payer, &[instruction], "Profile Initialization")?;
     println!("Profile PDA: {}", profile_pda.to_string().bright_magenta());
     Ok(())
 }
@@ -142,7 +141,7 @@ pub fn increment_counter(
         data: ix_data,
     };
 
-    send_and_confirm_tx(rpc_url, &payer, instruction, "Counter Increment")?;
+    send_and_confirm_tx(rpc_url, &payer, &[instruction], "Counter Increment")?;
     Ok(())
 }
 
@@ -182,7 +181,7 @@ pub fn claim_reward(
         data: ix_data,
     };
 
-    send_and_confirm_tx(rpc_url, &payer, instruction, "Claim Rewards")?;
+    send_and_confirm_tx(rpc_url, &payer, &[instruction], "Claim Rewards")?;
     println!("Recipient ATA: {}", user_ata.to_string().bright_magenta());
     Ok(())
 }
@@ -219,22 +218,22 @@ pub fn transfer_reward(
         data: ix_data,
     };
 
-    send_and_confirm_tx(rpc_url, &payer, instruction, "Transfer Tokens")?;
+    send_and_confirm_tx(rpc_url, &payer, &[instruction], "Transfer Tokens")?;
     Ok(())
 }
 
 /// Helper to build, sign, and broadcast a transaction with confirmation
-fn send_and_confirm_tx(
+pub fn send_and_confirm_tx(
     rpc_url: &str,
     payer: &Keypair,
-    instruction: Instruction,
+    instructions: &[Instruction],
     action_label: &str,
 ) -> Result<String> {
     let rpc = create_rpc_client(rpc_url);
     let recent_blockhash = rpc.get_latest_blockhash()
         .context("Failed getting latest blockhash from RPC")?;
 
-    let message = Message::new(&[instruction], Some(&payer.pubkey()));
+    let message = Message::new(instructions, Some(&payer.pubkey()));
     let mut tx = Transaction::new_unsigned(message);
     tx.sign(&[payer], recent_blockhash);
 

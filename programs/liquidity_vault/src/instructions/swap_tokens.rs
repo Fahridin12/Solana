@@ -1,96 +1,96 @@
-use anchor_lang::prelude::*;
-use anchor_spl::token::{self, Token, TokenAccount, Transfer};
 use crate::errors::VaultError;
 use crate::state::VaultState;
+use anchor_lang::prelude::*;
+use anchor_spl::memo::Memo;
+use anchor_spl::token::{Mint, Token, TokenAccount};
+use anchor_spl::token_2022::Token2022;
+use raydium_clmm::cpi;
+use raydium_clmm::program::RaydiumClmm;
+use raydium_clmm::states::PoolState;
 
 #[derive(Accounts)]
 pub struct SwapTokens<'info> {
     #[account(
         mut,
-        seeds = [VaultState::SEED_PREFIX, vault.token_a_mint.as_ref(), vault.token_b_mint.as_ref()],
-        bump = vault.bump,
-        has_one = admin @ VaultError::Unauthorized
+        has_one = admin @ VaultError::Unauthorized,
+        has_one = pool_state @ VaultError::InvalidPool,
+        has_one = vault_token_a,
+        has_one = vault_token_b,
+        has_one = token_a_mint,
+        has_one = token_b_mint,
     )]
-    pub vault: Account<'info, VaultState>,
+    pub vault: Box<Account<'info, VaultState>>,
 
-    /// CHECK: PDA authority of the vault
-    #[account(
-        seeds = [VaultState::AUTH_PREFIX, vault.key().as_ref()],
-        bump = vault.vault_auth_bump
-    )]
+    /// CHECK: PDA that owns the reserves and signs the swap
+    #[account(seeds = [VaultState::AUTH_PREFIX, vault.key().as_ref()], bump = vault.vault_auth_bump)]
     pub vault_authority: UncheckedAccount<'info>,
 
-    /// Source token account in the vault (e.g. vault_token_a)
-    #[account(
-        mut,
-        constraint = vault_source_account.owner == vault_authority.key()
-    )]
-    pub vault_source_account: Account<'info, TokenAccount>,
-
-    /// Destination token account in the vault (e.g. vault_token_b)
-    #[account(
-        mut,
-        constraint = vault_dest_account.owner == vault_authority.key()
-    )]
-    pub vault_dest_account: Account<'info, TokenAccount>,
-
-    /// Pool source token account
     #[account(mut)]
-    pub pool_source_account: Account<'info, TokenAccount>,
-
-    /// Pool destination token account
+    pub vault_token_a: Box<Account<'info, TokenAccount>>,
     #[account(mut)]
-    pub pool_dest_account: Account<'info, TokenAccount>,
+    pub vault_token_b: Box<Account<'info, TokenAccount>>,
+    pub token_a_mint: Box<Account<'info, Mint>>,
+    pub token_b_mint: Box<Account<'info, Mint>>,
+
+    #[account(mut)]
+    pub pool_state: AccountLoader<'info, PoolState>,
+    /// CHECK: verified by Raydium against pool_state
+    pub amm_config: UncheckedAccount<'info>,
+    /// CHECK: verified by Raydium against pool_state
+    #[account(mut)]
+    pub pool_vault_a: UncheckedAccount<'info>,
+    /// CHECK: verified by Raydium against pool_state
+    #[account(mut)]
+    pub pool_vault_b: UncheckedAccount<'info>,
+    /// CHECK: verified by Raydium against pool_state
+    #[account(mut)]
+    pub observation_state: UncheckedAccount<'info>,
 
     pub admin: Signer<'info>,
+    pub raydium_program: Program<'info, RaydiumClmm>,
     pub token_program: Program<'info, Token>,
+    pub token_program_2022: Program<'info, Token2022>,
+    pub memo_program: Program<'info, Memo>,
+    // remaining accounts: tick arrays the swap passes through
 }
 
 #[event]
 pub struct SwapEvent {
     pub vault: Pubkey,
+    pub a_to_b: bool,
     pub amount_in: u64,
     pub amount_out: u64,
     pub min_amount_out: u64,
     pub timestamp: i64,
 }
 
-pub fn handler(
-    ctx: Context<SwapTokens>,
+pub fn handler<'info>(
+    ctx: Context<'info, SwapTokens<'info>>,
     amount_in: u64,
     min_amount_out: u64,
+    a_to_b: bool,
 ) -> Result<()> {
-    require!(amount_in > 0, VaultError::ZeroDepositAmount);
-
+    // A zero minimum would switch slippage protection off
+    require!(amount_in > 0 && min_amount_out > 0, VaultError::ZeroSwapAmount);
     let vault = &ctx.accounts.vault;
     require!(!vault.in_clmm_position, VaultError::VaultLockedInPosition);
+    let reserve = if a_to_b { vault.total_vault_tokens } else { vault.total_vault_tokens_b };
+    require!(amount_in <= reserve, VaultError::InsufficientReserve);
 
-    // Constant product / CLMM simulated swap calculation:
-    // Output = (amount_in * 997 * pool_dest_balance) / (pool_source_balance * 1000 + amount_in * 997)
-    let pool_source_bal = ctx.accounts.pool_source_account.amount as u128;
-    let pool_dest_bal = ctx.accounts.pool_dest_account.amount as u128;
+    let before = (ctx.accounts.vault_token_a.amount, ctx.accounts.vault_token_b.amount);
 
-    let amount_in_with_fee = (amount_in as u128)
-        .checked_mul(997)
-        .ok_or(VaultError::MathOverflow)?;
-    let numerator = amount_in_with_fee
-        .checked_mul(pool_dest_bal)
-        .ok_or(VaultError::MathOverflow)?;
-    let denominator = pool_source_bal
-        .checked_mul(1000)
-        .ok_or(VaultError::MathOverflow)?
-        .checked_add(amount_in_with_fee)
-        .ok_or(VaultError::MathOverflow)?;
-
-    let calculated_out = (numerator / denominator) as u64;
-
-    // Slippage Protection Check (Week 12 requirement)
-    require!(
-        calculated_out >= min_amount_out,
-        VaultError::SlippageExceeded
+    let a = (
+        ctx.accounts.vault_token_a.to_account_info(),
+        ctx.accounts.pool_vault_a.to_account_info(),
+        ctx.accounts.token_a_mint.to_account_info(),
     );
+    let b = (
+        ctx.accounts.vault_token_b.to_account_info(),
+        ctx.accounts.pool_vault_b.to_account_info(),
+        ctx.accounts.token_b_mint.to_account_info(),
+    );
+    let (input, output) = if a_to_b { (a, b) } else { (b, a) };
 
-    // 1. Vault transfers amount_in to pool (program signs via PDA)
     let vault_key = ctx.accounts.vault.key();
     let auth_seeds: &[&[u8]] = &[
         VaultState::AUTH_PREFIX,
@@ -99,46 +99,46 @@ pub fn handler(
     ];
     let signer = &[auth_seeds];
 
-    let cpi_transfer_in = Transfer {
-        from: ctx.accounts.vault_source_account.to_account_info(),
-        to: ctx.accounts.pool_source_account.to_account_info(),
-        authority: ctx.accounts.vault_authority.to_account_info(),
+    let accounts = cpi::accounts::SwapSingleV2 {
+        payer: ctx.accounts.vault_authority.to_account_info(),
+        amm_config: ctx.accounts.amm_config.to_account_info(),
+        pool_state: ctx.accounts.pool_state.to_account_info(),
+        input_token_account: input.0,
+        output_token_account: output.0,
+        input_vault: input.1,
+        output_vault: output.1,
+        observation_state: ctx.accounts.observation_state.to_account_info(),
+        token_program: ctx.accounts.token_program.to_account_info(),
+        token_program_2022: ctx.accounts.token_program_2022.to_account_info(),
+        memo_program: ctx.accounts.memo_program.to_account_info(),
+        input_vault_mint: input.2,
+        output_vault_mint: output.2,
     };
-    let cpi_ctx_in = CpiContext::new_with_signer(
-        ctx.accounts.token_program.to_account_info(),
-        cpi_transfer_in,
-        signer,
-    );
-    token::transfer(cpi_ctx_in, amount_in)?;
-
-    // 2. Pool transfers calculated_out to vault destination account
-    // (In production this is executed by Raydium CPI; here we simulate the liquidity pool transfer)
-    let cpi_transfer_out = Transfer {
-        from: ctx.accounts.pool_dest_account.to_account_info(),
-        to: ctx.accounts.vault_dest_account.to_account_info(),
-        authority: ctx.accounts.admin.to_account_info(),
-    };
-    let cpi_ctx_out = CpiContext::new(
-        ctx.accounts.token_program.to_account_info(),
-        cpi_transfer_out,
-    );
-    token::transfer(cpi_ctx_out, calculated_out)?;
-
-    let clock = Clock::get()?;
-    emit!(SwapEvent {
-        vault: ctx.accounts.vault.key(),
+    // Raydium reverts the whole transaction if the output is below min_amount_out
+    cpi::swap_v2(
+        CpiContext::new_with_signer(ctx.accounts.raydium_program.key(), accounts, signer)
+            .with_remaining_accounts(ctx.remaining_accounts.to_vec()),
         amount_in,
-        amount_out: calculated_out,
         min_amount_out,
-        timestamp: clock.unix_timestamp,
-    });
+        0,
+        true,
+    )?;
 
-    msg!(
-        "Week 12: Raydium Swap executed! Amount In: {}, Amount Out: {} (min: {})",
+    ctx.accounts.vault_token_a.reload()?;
+    ctx.accounts.vault_token_b.reload()?;
+    let after = (ctx.accounts.vault_token_a.amount, ctx.accounts.vault_token_b.amount);
+    let amount_out = if a_to_b { after.1.saturating_sub(before.1) } else { after.0.saturating_sub(before.0) };
+    require!(amount_out >= min_amount_out, VaultError::SlippageExceeded);
+    ctx.accounts.vault.apply_delta(before, after)?;
+
+    emit!(SwapEvent {
+        vault: vault_key,
+        a_to_b,
         amount_in,
-        calculated_out,
-        min_amount_out
-    );
-
+        amount_out,
+        min_amount_out,
+        timestamp: Clock::get()?.unix_timestamp,
+    });
+    msg!("Week 12: Raydium swap: in {}, out {} (min {})", amount_in, amount_out, min_amount_out);
     Ok(())
 }

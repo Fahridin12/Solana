@@ -1,86 +1,584 @@
 {
-  "version": "0.1.0",
-  "name": "solquest",
+  "address": "9KTUfdFjZNnaXnQ6et2foytC3xtE2fD5E12dKuDhTVyC",
+  "metadata": {
+    "name": "solquest",
+    "version": "0.1.0",
+    "spec": "0.1.0",
+    "description": "SolQuest: Unified Solana Program (Counter, PDA Profiles, SPL Rewards)"
+  },
   "instructions": [
     {
-      "name": "initializeConfig",
+      "name": "claim_reward",
+      "docs": [
+        "Week 7: SPL Tokens - Mint reward tokens via CPI with PDA authority"
+      ],
+      "discriminator": [
+        149,
+        95,
+        181,
+        242,
+        94,
+        90,
+        158,
+        162
+      ],
       "accounts": [
-        { "name": "config", "isMut": true, "isSigner": false },
-        { "name": "rewardMint", "isMut": false, "isSigner": false },
-        { "name": "mintAuthority", "isMut": false, "isSigner": false },
-        { "name": "admin", "isMut": true, "isSigner": true },
-        { "name": "systemProgram", "isMut": false, "isSigner": false }
+        {
+          "name": "profile",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  117,
+                  115,
+                  101,
+                  114,
+                  45,
+                  112,
+                  114,
+                  111,
+                  102,
+                  105,
+                  108,
+                  101
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "authority"
+              }
+            ]
+          }
+        },
+        {
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  115,
+                  111,
+                  108,
+                  113,
+                  117,
+                  101,
+                  115,
+                  116,
+                  45,
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "reward_mint",
+          "writable": true
+        },
+        {
+          "name": "mint_authority",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  109,
+                  105,
+                  110,
+                  116,
+                  45,
+                  97,
+                  117,
+                  116,
+                  104,
+                  111,
+                  114,
+                  105,
+                  116,
+                  121
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "user_token_account",
+          "writable": true
+        },
+        {
+          "name": "authority",
+          "writable": true,
+          "signer": true,
+          "relations": [
+            "profile"
+          ]
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        }
       ],
       "args": [
-        { "name": "rewardPerIncrement", "type": "u64" }
+        {
+          "name": "amount",
+          "type": "u64"
+        }
       ]
     },
     {
-      "name": "initProfile",
-      "accounts": [
-        { "name": "profile", "isMut": true, "isSigner": false },
-        { "name": "config", "isMut": true, "isSigner": false },
-        { "name": "authority", "isMut": true, "isSigner": true },
-        { "name": "systemProgram", "isMut": false, "isSigner": false }
+      "name": "increment_counter",
+      "docs": [
+        "Week 5: Counter Program - increment on-chain counter, compute XP & Level"
       ],
-      "args": [
-        { "name": "username", "type": "string" },
-        { "name": "bio", "type": "string" }
-      ]
-    },
-    {
-      "name": "incrementCounter",
+      "discriminator": [
+        16,
+        125,
+        2,
+        171,
+        73,
+        24,
+        207,
+        229
+      ],
       "accounts": [
-        { "name": "profile", "isMut": true, "isSigner": false },
-        { "name": "config", "isMut": true, "isSigner": false },
-        { "name": "authority", "isMut": false, "isSigner": true }
+        {
+          "name": "profile",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  117,
+                  115,
+                  101,
+                  114,
+                  45,
+                  112,
+                  114,
+                  111,
+                  102,
+                  105,
+                  108,
+                  101
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "authority"
+              }
+            ]
+          }
+        },
+        {
+          "name": "config",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  115,
+                  111,
+                  108,
+                  113,
+                  117,
+                  101,
+                  115,
+                  116,
+                  45,
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "authority",
+          "signer": true,
+          "relations": [
+            "profile"
+          ]
+        }
       ],
       "args": []
     },
     {
-      "name": "claimReward",
+      "name": "init_profile",
+      "docs": [
+        "Week 6: Create decentralized on-chain user profile with PDA seeds"
+      ],
+      "discriminator": [
+        210,
+        162,
+        212,
+        95,
+        95,
+        186,
+        89,
+        119
+      ],
       "accounts": [
-        { "name": "profile", "isMut": true, "isSigner": false },
-        { "name": "config", "isMut": false, "isSigner": false },
-        { "name": "rewardMint", "isMut": true, "isSigner": false },
-        { "name": "mintAuthority", "isMut": false, "isSigner": false },
-        { "name": "userTokenAccount", "isMut": true, "isSigner": false },
-        { "name": "authority", "isMut": true, "isSigner": true },
-        { "name": "tokenProgram", "isMut": false, "isSigner": false }
+        {
+          "name": "profile",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  117,
+                  115,
+                  101,
+                  114,
+                  45,
+                  112,
+                  114,
+                  111,
+                  102,
+                  105,
+                  108,
+                  101
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "authority"
+              }
+            ]
+          }
+        },
+        {
+          "name": "config",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  115,
+                  111,
+                  108,
+                  113,
+                  117,
+                  101,
+                  115,
+                  116,
+                  45,
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "authority",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
       ],
       "args": [
-        { "name": "amount", "type": "u64" }
+        {
+          "name": "username",
+          "type": "string"
+        },
+        {
+          "name": "bio",
+          "type": "string"
+        }
       ]
     },
     {
-      "name": "transferReward",
+      "name": "initialize_config",
+      "docs": [
+        "Initialize the protocol config and mint authority PDA"
+      ],
+      "discriminator": [
+        208,
+        127,
+        21,
+        1,
+        194,
+        190,
+        196,
+        70
+      ],
       "accounts": [
-        { "name": "from", "isMut": true, "isSigner": false },
-        { "name": "to", "isMut": true, "isSigner": false },
-        { "name": "authority", "isMut": false, "isSigner": true },
-        { "name": "tokenProgram", "isMut": false, "isSigner": false }
+        {
+          "name": "config",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  115,
+                  111,
+                  108,
+                  113,
+                  117,
+                  101,
+                  115,
+                  116,
+                  45,
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "reward_mint",
+          "docs": [
+            "The SPL token mint created for quest rewards"
+          ]
+        },
+        {
+          "name": "mint_authority",
+          "docs": [
+            "PDA that owns mint authority for the reward token"
+          ],
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  109,
+                  105,
+                  110,
+                  116,
+                  45,
+                  97,
+                  117,
+                  116,
+                  104,
+                  111,
+                  114,
+                  105,
+                  116,
+                  121
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "admin",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
       ],
       "args": [
-        { "name": "amount", "type": "u64" }
+        {
+          "name": "reward_per_increment",
+          "type": "u64"
+        }
+      ]
+    },
+    {
+      "name": "transfer_reward",
+      "docs": [
+        "Week 7: SPL Tokens - Transfer reward tokens to another account via CPI"
+      ],
+      "discriminator": [
+        245,
+        14,
+        138,
+        166,
+        125,
+        26,
+        198,
+        74
+      ],
+      "accounts": [
+        {
+          "name": "from",
+          "writable": true
+        },
+        {
+          "name": "to",
+          "writable": true
+        },
+        {
+          "name": "authority",
+          "signer": true
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        }
+      ],
+      "args": [
+        {
+          "name": "amount",
+          "type": "u64"
+        }
       ]
     }
   ],
   "accounts": [
     {
+      "name": "ProgramConfig",
+      "discriminator": [
+        196,
+        210,
+        90,
+        231,
+        144,
+        149,
+        140,
+        63
+      ]
+    },
+    {
       "name": "UserProfile",
+      "discriminator": [
+        32,
+        37,
+        119,
+        205,
+        179,
+        180,
+        13,
+        194
+      ]
+    }
+  ],
+  "events": [
+    {
+      "name": "CounterIncremented",
+      "discriminator": [
+        219,
+        181,
+        183,
+        220,
+        88,
+        58,
+        114,
+        198
+      ]
+    },
+    {
+      "name": "RewardClaimed",
+      "discriminator": [
+        49,
+        28,
+        87,
+        84,
+        158,
+        48,
+        229,
+        175
+      ]
+    },
+    {
+      "name": "RewardTransferred",
+      "discriminator": [
+        86,
+        137,
+        191,
+        212,
+        129,
+        155,
+        122,
+        155
+      ]
+    }
+  ],
+  "errors": [
+    {
+      "code": 6000,
+      "name": "InvalidUsernameLength",
+      "msg": "Username cannot exceed 32 characters or be empty"
+    },
+    {
+      "code": 6001,
+      "name": "InvalidBioLength",
+      "msg": "Bio cannot exceed 128 characters"
+    },
+    {
+      "code": 6002,
+      "name": "CounterOverflow",
+      "msg": "Counter reached maximum limit or overflowed"
+    },
+    {
+      "code": 6003,
+      "name": "Unauthorized",
+      "msg": "User is not authorized to perform this operation"
+    },
+    {
+      "code": 6004,
+      "name": "InvalidRewardAmount",
+      "msg": "Reward amount exceeds allowed threshold"
+    },
+    {
+      "code": 6005,
+      "name": "MathOverflow",
+      "msg": "Numerical overflow occurred in calculations"
+    },
+    {
+      "code": 6006,
+      "name": "RewardNotEligible",
+      "msg": "Profile is not eligible for reward claim"
+    }
+  ],
+  "types": [
+    {
+      "name": "CounterIncremented",
       "type": {
         "kind": "struct",
         "fields": [
-          { "name": "authority", "type": "publicKey" },
-          { "name": "username", "type": "string" },
-          { "name": "bio", "type": "string" },
-          { "name": "counter", "type": "u64" },
-          { "name": "xp", "type": "u64" },
-          { "name": "level", "type": "u16" },
-          { "name": "tokensClaimed", "type": "u64" },
-          { "name": "createdAt", "type": "i64" },
-          { "name": "lastActiveAt", "type": "i64" },
-          { "name": "bump", "type": "u8" }
+          {
+            "name": "authority",
+            "type": "pubkey"
+          },
+          {
+            "name": "new_counter",
+            "type": "u64"
+          },
+          {
+            "name": "xp",
+            "type": "u64"
+          },
+          {
+            "name": "level",
+            "type": "u16"
+          },
+          {
+            "name": "timestamp",
+            "type": "i64"
+          }
         ]
       }
     },
@@ -89,13 +587,173 @@
       "type": {
         "kind": "struct",
         "fields": [
-          { "name": "admin", "type": "publicKey" },
-          { "name": "rewardMint", "type": "publicKey" },
-          { "name": "mintBump", "type": "u8" },
-          { "name": "bump", "type": "u8" },
-          { "name": "rewardPerIncrement", "type": "u64" },
-          { "name": "totalProfiles", "type": "u64" },
-          { "name": "totalIncrements", "type": "u64" }
+          {
+            "name": "admin",
+            "docs": [
+              "Super-admin authority for protocol maintenance"
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "reward_mint",
+            "docs": [
+              "SPL Token Mint used for rewards (Week 7: SPL Tokens)"
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "mint_bump",
+            "docs": [
+              "PDA bump for the mint authority"
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "bump",
+            "docs": [
+              "Bump for this config account"
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "reward_per_increment",
+            "docs": [
+              "Default reward amount (in token base units) per counter increment"
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "total_profiles",
+            "docs": [
+              "Total decentralized profiles created in SolQuest"
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "total_increments",
+            "docs": [
+              "Total counter increments across all users"
+            ],
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "RewardClaimed",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "recipient",
+            "type": "pubkey"
+          },
+          {
+            "name": "amount",
+            "type": "u64"
+          },
+          {
+            "name": "total_claimed",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "RewardTransferred",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "from",
+            "type": "pubkey"
+          },
+          {
+            "name": "to",
+            "type": "pubkey"
+          },
+          {
+            "name": "amount",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "UserProfile",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "authority",
+            "docs": [
+              "Authority / owner of the decentralized profile"
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "username",
+            "docs": [
+              "Profile display name (up to 32 chars)"
+            ],
+            "type": "string"
+          },
+          {
+            "name": "bio",
+            "docs": [
+              "Bio / profile description (up to 128 chars)"
+            ],
+            "type": "string"
+          },
+          {
+            "name": "counter",
+            "docs": [
+              "On-chain counter tracking user actions (Week 5: Counter Program)"
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "xp",
+            "docs": [
+              "Accumulated experience points"
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "level",
+            "docs": [
+              "Gamified level derived from counter"
+            ],
+            "type": "u16"
+          },
+          {
+            "name": "tokens_claimed",
+            "docs": [
+              "Total reward tokens claimed by this profile (Week 7: SPL Token)"
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "created_at",
+            "docs": [
+              "Timestamp of profile creation"
+            ],
+            "type": "i64"
+          },
+          {
+            "name": "last_active_at",
+            "docs": [
+              "Timestamp of last interaction"
+            ],
+            "type": "i64"
+          },
+          {
+            "name": "bump",
+            "docs": [
+              "Canonical PDA bump seed (Week 6: PDA Architecture)"
+            ],
+            "type": "u8"
+          }
         ]
       }
     }

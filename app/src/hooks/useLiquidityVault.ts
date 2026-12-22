@@ -1,279 +1,235 @@
-import { useCallback, useEffect, useState } from "react";
-import { useConnection, useWallet } from "@solana/wallet-adapter-react";
-import { PublicKey, SystemProgram, LAMPORTS_PER_SOL } from "@solana/web3.js";
-import { Program, AnchorProvider, BN, Idl } from "@coral-xyz/anchor";
-import {
-  getAssociatedTokenAddressSync,
-  getAccount,
-  TOKEN_PROGRAM_ID,
-} from "@solana/spl-token";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { AnchorProvider, Program } from "@anchor-lang/core";
+import { getAccount, getAssociatedTokenAddressSync } from "@solana/spl-token";
+import { useAnchorWallet, useConnection } from "@solana/wallet-adapter-react";
+import { Keypair, LAMPORTS_PER_SOL, PublicKey, Signer, TransactionInstruction } from "@solana/web3.js";
+import BN from "bn.js";
 
-import idl from "../idl/liquidity_vault.json";
-import vaultConfig from "../vaultConfig.json";
+import config from "../config.json";
+import raydiumIdl from "../idl/raydium_clmm.json";
+import vaultIdl from "../idl/liquidity_vault.json";
+import { amountsForLiquidity, fetchPool, quoteSwap, traderSwapIx } from "../lib/raydium";
+import { errorText, sendTx } from "../lib/tx";
+import { UNIT, VaultClient } from "../lib/vault";
+
+const MINT_A = new PublicKey(config.mintA);
+const MINT_B = new PublicKey(config.mintB);
+const POOL = new PublicKey(config.pool);
 
 export interface VaultData {
   address: string;
   admin: string;
-  tokenAMint: string;
-  tokenBMint: string;
-  shareMint: string;
-  totalVaultTokens: number;
+  /** Reserves of the vault, without the position */
+  reserveA: number;
+  reserveB: number;
+  /** What the open position is worth right now, without uncollected fees */
+  positionA: number;
+  positionB: number;
+  /** Everything valued in Token A at the pool price */
+  totalValue: number;
   totalShares: number;
-  sharePrice: number; // Vault tokens per 1 share
+  sharePrice: number;
+  /** Price of 1 USDe in USDC */
+  poolPrice: number;
   inClmmPosition: boolean;
   tickLower: number;
   tickUpper: number;
-  totalFeesEarned: number;
+  feesA: number;
+  feesB: number;
 }
 
 export interface UserCardData {
-  user: string;
   depositedAmount: number;
-  shares: number;
-  ownershipPercentage: number;
-  lastDepositTimestamp: number;
 }
+
+const toUnits = (tokens: number) => new BN(Math.round(tokens * UNIT));
 
 export function useLiquidityVault() {
   const { connection } = useConnection();
-  const wallet = useWallet();
+  const wallet = useAnchorWallet();
 
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [solBalance, setSolBalance] = useState<number | null>(null);
-  const [tokenABalance, setTokenABalance] = useState<number>(0);
-  const [shareBalance, setShareBalance] = useState<number>(0);
+  const [tokenABalance, setTokenABalance] = useState(0);
+  const [tokenBBalance, setTokenBBalance] = useState(0);
+  const [shareBalance, setShareBalance] = useState(0);
   const [vaultData, setVaultData] = useState<VaultData | null>(null);
   const [userCard, setUserCard] = useState<UserCardData | null>(null);
-  const [userCardPda, setUserCardPda] = useState<string | null>(null);
 
-  const programId = new PublicKey(vaultConfig.programId);
-  const tokenAMint = new PublicKey(vaultConfig.tokenAMint);
-  const tokenBMint = new PublicKey(vaultConfig.tokenBMint);
-  const vaultPda = new PublicKey(vaultConfig.vaultPda);
-  const vaultAuthPda = new PublicKey(vaultConfig.vaultAuthPda);
-
-  const getUserCardPda = useCallback(
-    (user: PublicKey) => {
-      return PublicKey.findProgramAddressSync(
-        [Buffer.from("user-card"), vaultPda.toBuffer(), user.toBuffer()],
-        programId
-      );
-    },
-    [programId, vaultPda]
-  );
-
-  const getProvider = useCallback(() => {
-    if (!wallet.publicKey || !wallet.signTransaction || !wallet.signAllTransactions) {
-      return null;
-    }
-    return new AnchorProvider(
-      connection,
-      wallet as any,
-      AnchorProvider.defaultOptions()
-    );
+  const ctx = useMemo(() => {
+    if (!wallet) return null;
+    const provider = new AnchorProvider(connection, wallet, { commitment: "confirmed" });
+    const raydium = new Program<any>(raydiumIdl as any, provider);
+    const client = new VaultClient(new Program<any>(vaultIdl as any, provider), raydium, MINT_A, MINT_B);
+    return { provider, raydium, client, user: wallet.publicKey };
   }, [connection, wallet]);
 
-  const getProgram = useCallback(() => {
-    const provider = getProvider();
-    if (!provider) return null;
-    return new Program(idl as Idl, programId, provider);
-  }, [getProvider, programId]);
-
-  const fetchVaultState = useCallback(async () => {
-    if (!wallet.publicKey) {
+  const refetch = useCallback(async () => {
+    if (!ctx) {
       setSolBalance(null);
-      setTokenABalance(0);
-      setShareBalance(0);
       setUserCard(null);
       return;
     }
-
+    const { client, raydium, user } = ctx;
+    const balance = (mint: PublicKey) =>
+      getAccount(connection, getAssociatedTokenAddressSync(mint, user), "confirmed")
+        .then((a) => Number(a.amount) / UNIT)
+        .catch(() => 0);
+    setLoading(true);
     try {
-      setLoading(true);
-
-      // SOL balance
-      const lamports = await connection.getBalance(wallet.publicKey);
+      const [lamports, a, b, shares, card, state, pool] = await Promise.all([
+        connection.getBalance(user),
+        balance(MINT_A),
+        balance(MINT_B),
+        balance(client.addr.shareMint),
+        client.card(user),
+        client.state(),
+        fetchPool(raydium, POOL),
+      ]);
       setSolBalance(lamports / LAMPORTS_PER_SOL);
+      setTokenABalance(a);
+      setTokenBBalance(b);
+      setShareBalance(shares);
+      setUserCard(card ? { depositedAmount: card.depositedAmount.toNumber() / UNIT } : null);
 
-      // User Card PDA
-      const [cardPda] = getUserCardPda(wallet.publicKey);
-      setUserCardPda(cardPda.toBase58());
-
-      const program = getProgram();
-      if (program) {
-        // Fetch VaultState
-        try {
-          const vAcc: any = await program.account.vaultState.fetch(vaultPda);
-          if (vAcc) {
-            const totalTokens = vAcc.totalVaultTokens ? vAcc.totalVaultTokens.toNumber() / 1e6 : 0;
-            const totalShares = vAcc.totalShares ? vAcc.totalShares.toNumber() / 1e6 : 0;
-            const sharePrice = totalShares > 0 ? totalTokens / totalShares : 1.0;
-
-            setVaultData({
-              address: vaultPda.toBase58(),
-              admin: vAcc.admin.toBase58(),
-              tokenAMint: vAcc.tokenAMint.toBase58(),
-              tokenBMint: vAcc.tokenBMint.toBase58(),
-              shareMint: vAcc.shareMint.toBase58(),
-              totalVaultTokens: totalTokens,
-              totalShares,
-              sharePrice,
-              inClmmPosition: !!vAcc.inClmmPosition,
-              tickLower: vAcc.tickLower || 0,
-              tickUpper: vAcc.tickUpper || 0,
-              totalFeesEarned: vAcc.totalFeesEarned ? vAcc.totalFeesEarned.toNumber() / 1e6 : 0,
-            });
-
-            // Fetch Share Token balance
-            const userShareAta = getAssociatedTokenAddressSync(vAcc.shareMint, wallet.publicKey);
-            try {
-              const acc = await getAccount(connection, userShareAta);
-              setShareBalance(Number(acc.amount) / 1e6);
-            } catch {
-              setShareBalance(0);
-            }
-          }
-        } catch {
-          // Vault might not be initialized yet
-        }
-
-        // Fetch UserCard
-        try {
-          const cAcc: any = await program.account.userCard.fetch(cardPda);
-          if (cAcc) {
-            const shares = cAcc.shares ? cAcc.shares.toNumber() / 1e6 : 0;
-            const totalShares = vaultData ? vaultData.totalShares : 0;
-            const ownership = totalShares > 0 ? (shares / totalShares) * 100 : 0;
-
-            setUserCard({
-              user: cAcc.user.toBase58(),
-              depositedAmount: cAcc.depositedAmount ? cAcc.depositedAmount.toNumber() / 1e6 : 0,
-              shares,
-              ownershipPercentage: ownership,
-              lastDepositTimestamp: cAcc.lastDepositTimestamp ? cAcc.lastDepositTimestamp.toNumber() : 0,
-            });
-          }
-        } catch {
-          setUserCard(null);
-        }
+      let position = { a: 0, b: 0 };
+      if (state.inClmmPosition) {
+        const p = await client.position(state.positionNftMint);
+        position = amountsForLiquidity(Number(p.liquidity.toString()), pool.sqrtPrice, state.tickLower, state.tickUpper);
       }
-
-      // Fetch Token A balance
-      const userTokenAAta = getAssociatedTokenAddressSync(tokenAMint, wallet.publicKey);
-      try {
-        const acc = await getAccount(connection, userTokenAAta);
-        setTokenABalance(Number(acc.amount) / 1e6);
-      } catch {
-        setTokenABalance(0);
-      }
+      const poolPrice = pool.sqrtPrice ** 2;
+      const reserveA = state.totalVaultTokens.toNumber() / UNIT;
+      const reserveB = state.totalVaultTokensB.toNumber() / UNIT;
+      const positionA = position.a / UNIT;
+      const positionB = position.b / UNIT;
+      const totalShares = state.totalShares.toNumber() / UNIT;
+      const totalValue = reserveA + positionA + (reserveB + positionB) / poolPrice;
+      setVaultData({
+        address: client.addr.vault.toBase58(),
+        admin: state.admin.toBase58(),
+        reserveA,
+        reserveB,
+        positionA,
+        positionB,
+        totalValue,
+        totalShares,
+        sharePrice: totalShares > 0 ? totalValue / totalShares : 1,
+        poolPrice,
+        inClmmPosition: state.inClmmPosition,
+        tickLower: state.tickLower,
+        tickUpper: state.tickUpper,
+        feesA: state.totalFeesEarned.toNumber() / UNIT,
+        feesB: state.totalFeesEarnedB.toNumber() / UNIT,
+      });
     } catch (e) {
-      console.error("Error fetching Liquidity Vault data:", e);
+      console.error(e);
+      setError(errorText(e));
     } finally {
       setLoading(false);
     }
-  }, [wallet.publicKey, connection, getUserCardPda, getProgram, vaultPda, tokenAMint, vaultData]);
+  }, [ctx, connection]);
 
   useEffect(() => {
-    fetchVaultState();
-  }, [fetchVaultState]);
+    refetch();
+  }, [refetch]);
 
-  // Open User Position Card (Week 8)
-  const openUserCard = async () => {
-    const program = getProgram();
-    if (!program || !wallet.publicKey) throw new Error("Wallet not connected");
-
-    const [cardPda] = getUserCardPda(wallet.publicKey);
-    const tx = await program.methods
-      .openPosition()
-      .accounts({
-        userCard: cardPda,
-        vault: vaultPda,
-        user: wallet.publicKey,
-        systemProgram: SystemProgram.programId,
-      })
-      .rpc();
-
-    await connection.confirmTransaction(tx, "confirmed");
-    await fetchVaultState();
-    return tx;
+  type Ctx = NonNullable<typeof ctx>;
+  /** Build, sign, send, refresh. Errors are shown in the banner and passed on to the caller. */
+  const run = async (
+    build: (c: Ctx) => Promise<{ instructions: TransactionInstruction[]; signers?: Signer[] }>,
+  ): Promise<string> => {
+    if (!ctx) throw new Error("Кошелёк не подключён");
+    setError(null);
+    try {
+      const { instructions, signers } = await build(ctx);
+      const signature = await sendTx(ctx.provider, instructions, signers);
+      await refetch();
+      return signature;
+    } catch (e) {
+      console.error(e);
+      setError(errorText(e));
+      throw e;
+    }
   };
 
-  // Deposit Tokens (Week 9)
-  const depositTokens = async (amount: number) => {
-    const program = getProgram();
-    if (!program || !wallet.publicKey || !vaultData) throw new Error("Wallet or vault not ready");
+  const openUserCard = () => run(async (c) => ({ instructions: [await c.client.openCard(c.user)] }));
 
-    const [cardPda] = getUserCardPda(wallet.publicKey);
-    const shareMint = new PublicKey(vaultData.shareMint);
-    const userTokenA = getAssociatedTokenAddressSync(tokenAMint, wallet.publicKey);
-    const userShareAta = getAssociatedTokenAddressSync(shareMint, wallet.publicKey);
+  const depositTokens = (amount: number) =>
+    run(async (c) => ({ instructions: await c.client.deposit(c.user, toUnits(amount)) }));
 
-    const baseAmount = new BN(Math.floor(amount * 1e6));
+  const withdrawShares = (shares: number) =>
+    run(async (c) => ({ instructions: await c.client.withdraw(c.user, toUnits(shares)) }));
 
-    const tx = await program.methods
-      .deposit(baseAmount)
-      .accounts({
-        vault: vaultPda,
-        vaultAuthority: vaultAuthPda,
-        userCard: cardPda,
-        userTokenA,
-        vaultTokenA: new PublicKey(vaultConfig.tokenAMint), // or vault token account
-        shareMint,
-        userShareAccount: userShareAta,
-        user: wallet.publicKey,
-        tokenProgram: TOKEN_PROGRAM_ID,
-      })
-      .rpc();
+  const swap = (amount: number, aToB: boolean, slippage: number) =>
+    run(async (c) => {
+      const pool = await fetchPool(c.raydium, POOL);
+      const { out } = quoteSwap(pool, amount * UNIT, aToB);
+      const minOut = new BN(Math.max(1, Math.floor(out * (1 - slippage))));
+      return { instructions: await c.client.swap(c.user, pool, toUnits(amount), minOut, aToB) };
+    });
 
-    await connection.confirmTransaction(tx, "confirmed");
-    await fetchVaultState();
-    return tx;
-  };
+  const openPosition = () =>
+    run(async (c) => {
+      const [pool, state] = await Promise.all([fetchPool(c.raydium, POOL), c.client.state()]);
+      const nft = Keypair.generate();
+      const { instructions } = await c.client.openPosition(
+        c.user,
+        pool,
+        nft.publicKey,
+        state.totalVaultTokens,
+        state.totalVaultTokensB,
+      );
+      return { instructions, signers: [nft] };
+    });
 
-  // Withdraw Tokens by Burning Shares (Week 10)
-  const withdrawShares = async (shares: number) => {
-    const program = getProgram();
-    if (!program || !wallet.publicKey || !vaultData) throw new Error("Wallet or vault not ready");
+  const collectFees = () =>
+    run(async (c) => {
+      const [pool, state] = await Promise.all([fetchPool(c.raydium, POOL), c.client.state()]);
+      return { instructions: await c.client.collectFees(c.user, pool, state) };
+    });
 
-    const [cardPda] = getUserCardPda(wallet.publicKey);
-    const shareMint = new PublicKey(vaultData.shareMint);
-    const userTokenA = getAssociatedTokenAddressSync(tokenAMint, wallet.publicKey);
-    const userShareAta = getAssociatedTokenAddressSync(shareMint, wallet.publicKey);
+  const closePosition = (slippage: number) =>
+    run(async (c) => {
+      const [pool, state] = await Promise.all([fetchPool(c.raydium, POOL), c.client.state()]);
+      return { instructions: await c.client.closePosition(c.user, pool, state, slippage) };
+    });
 
-    const baseShares = new BN(Math.floor(shares * 1e6));
-
-    const tx = await program.methods
-      .withdraw(baseShares)
-      .accounts({
-        vault: vaultPda,
-        vaultAuthority: vaultAuthPda,
-        userCard: cardPda,
-        userTokenA,
-        vaultTokenA: new PublicKey(vaultConfig.tokenAMint),
-        shareMint,
-        userShareAccount: userShareAta,
-        user: wallet.publicKey,
-        tokenProgram: TOKEN_PROGRAM_ID,
-      })
-      .rpc();
-
-    await connection.confirmTransaction(tx, "confirmed");
-    await fetchVaultState();
-    return tx;
-  };
+  /** An ordinary trade from the user's own wallet: this is where the vault's fees come from. */
+  const trade = (amount: number, slippage: number) =>
+    run(async (c) => {
+      const pool = await fetchPool(c.raydium, POOL);
+      const first = quoteSwap(pool, amount * UNIT, true);
+      const minOut = Math.floor(first.out * (1 - slippage));
+      const second = quoteSwap({ ...pool, sqrtPrice: first.sqrtPriceAfter }, minOut, false);
+      return {
+        instructions: [
+          await traderSwapIx(c.raydium, pool, c.user, Math.round(amount * UNIT), minOut, true),
+          await traderSwapIx(c.raydium, pool, c.user, minOut, Math.floor(second.out * (1 - slippage)), false),
+        ],
+      };
+    });
 
   return {
     loading,
+    error,
+    clearError: () => setError(null),
     solBalance,
     tokenABalance,
+    tokenBBalance,
     shareBalance,
     vaultData,
     userCard,
-    userCardPda,
+    isAdmin: !!wallet && vaultData?.admin === wallet.publicKey.toBase58(),
     openUserCard,
     depositTokens,
     withdrawShares,
-    refetch: fetchVaultState,
-    config: vaultConfig,
+    swap,
+    openPosition,
+    collectFees,
+    closePosition,
+    trade,
+    refetch,
+    programId: vaultIdl.address,
   };
 }

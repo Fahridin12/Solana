@@ -6,7 +6,7 @@ pub mod state;
 
 use instructions::*;
 
-declare_id!("LVLt111111111111111111111111111111111111111");
+declare_id!("HXHxt3fvUxSSwFiL9V13fjv6wsVgHJnS9zyq4tJumSha");
 
 #[program]
 pub mod liquidity_vault {
@@ -32,45 +32,51 @@ pub mod liquidity_vault {
         instructions::withdraw::handler(ctx, shares)
     }
 
-    /// Week 12: Swap tokens through Raydium CLMM / AMM with slippage protection
-    pub fn swap_tokens(
-        ctx: Context<SwapTokens>,
+    /// Week 12: Swap through Raydium CLMM with slippage protection
+    pub fn swap_tokens<'info>(
+        ctx: Context<'info, SwapTokens<'info>>,
         amount_in: u64,
         min_amount_out: u64,
+        a_to_b: bool,
     ) -> Result<()> {
-        instructions::swap_tokens::handler(ctx, amount_in, min_amount_out)
+        instructions::swap_tokens::handler(ctx, amount_in, min_amount_out, a_to_b)
     }
 
-    /// Week 13: Open concentrated liquidity position in CLMM pool within tick range
-    pub fn open_clmm_position(
-        ctx: Context<OpenClmmPosition>,
+    /// Week 13: Open a concentrated liquidity position within a tick range
+    pub fn open_clmm_position<'info>(
+        ctx: Context<'info, OpenClmmPosition<'info>>,
         tick_lower: i32,
         tick_upper: i32,
-        amount_a: u64,
-        amount_b: u64,
+        amount_a_max: u64,
+        amount_b_max: u64,
+        base_a: bool,
     ) -> Result<()> {
-        instructions::open_clmm_position::handler(ctx, tick_lower, tick_upper, amount_a, amount_b)
+        instructions::open_clmm_position::handler(
+            ctx,
+            tick_lower,
+            tick_upper,
+            amount_a_max,
+            amount_b_max,
+            base_a,
+        )
     }
 
-    /// Week 13: Collect trading fees earned by the CLMM position (increases share price!)
-    pub fn collect_fees(ctx: Context<CollectFees>, fee_amount: u64) -> Result<()> {
-        instructions::collect_fees::handler(ctx, fee_amount)
+    /// Week 13: Collect trading fees earned by the position (increases share price)
+    pub fn collect_fees<'info>(ctx: Context<'info, CollectFees<'info>>) -> Result<()> {
+        instructions::collect_fees::handler(ctx)
     }
 
-    /// Week 13: Close CLMM position, withdraw liquidity back to vault, unlock deposits/withdrawals
-    pub fn close_clmm_position(
-        ctx: Context<CloseClmmPosition>,
-        returned_amount_a: u64,
-        returned_amount_b: u64,
+    /// Week 13: Close the position, return liquidity to the vault, unlock deposits/withdrawals
+    pub fn close_clmm_position<'info>(
+        ctx: Context<'info, CloseClmmPosition<'info>>,
         min_amount_a: u64,
         min_amount_b: u64,
     ) -> Result<()> {
-        instructions::close_clmm_position::handler(
-            ctx,
-            returned_amount_a,
-            returned_amount_b,
-            min_amount_a,
-            min_amount_b,
-        )
+        instructions::close_clmm_position::handler(ctx, min_amount_a, min_amount_b)
+    }
+
+    /// Hand the administrator role over to another wallet
+    pub fn transfer_admin(ctx: Context<TransferAdmin>, new_admin: Pubkey) -> Result<()> {
+        instructions::transfer_admin::handler(ctx, new_admin)
     }
 }
