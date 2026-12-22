@@ -160,7 +160,7 @@ export function useSolQuest() {
   const ensureAta = (payer: PublicKey, owner: PublicKey) =>
     createAssociatedTokenAccountIdempotentInstruction(payer, ata(owner), owner, rewardMint);
 
-  // Initialize Profile (Week 6)
+  // Initialize Profile
   const createProfile = (username: string, bio: string) =>
     run(async (p, user) => [
       await p.methods
@@ -174,7 +174,7 @@ export function useSolQuest() {
         .instruction(),
     ]);
 
-  // Increment Counter (Week 5)
+  // Increment Counter
   const incrementCounter = () =>
     run(async (p, user) => [
       await p.methods
@@ -183,7 +183,7 @@ export function useSolQuest() {
         .instruction(),
     ]);
 
-  // Claim SPL Rewards via CPI Mint (Week 7)
+  // Claim SPL Rewards via CPI Mint
   const claimRewards = (amountTokens: number) =>
     run(async (p, user) => [
       ensureAta(user, user),
@@ -201,7 +201,7 @@ export function useSolQuest() {
         .instruction(),
     ]);
 
-  // Transfer SPL Tokens (Week 7)
+  // Transfer SPL Tokens
   const transferRewards = (recipientAddress: string, amountTokens: number) =>
     run(async (p, user) => {
       const recipient = new PublicKey(recipientAddress);

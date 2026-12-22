@@ -51,7 +51,7 @@ export const RaydiumClmmSection: React.FC<Props> = (props) => {
       <div className="flex items-center justify-between mb-4">
         <div className="flex items-center space-x-2">
           <SlidersHorizontal className="w-5 h-5 text-amber-400" />
-          <h3 className="font-bold text-lg text-white">Raydium CLMM (недели 11–13)</h3>
+          <h3 className="font-bold text-lg text-white">Raydium CLMM</h3>
         </div>
         <span className="text-xs px-2.5 py-1 rounded-md bg-amber-500/10 text-amber-400 border border-amber-500/20 font-bold">
           {isAdmin ? "Вы администратор" : "Только для администратора"}
@@ -70,7 +70,7 @@ export const RaydiumClmmSection: React.FC<Props> = (props) => {
             {vault && inPosition ? `${price(vault.tickLower)} – ${price(vault.tickUpper)}` : "нет позиции"}
           </span>
           <span className="text-[10px] text-slate-500 block">
-            {vault && inPosition ? `ticks ${vault.tickLower} … ${vault.tickUpper}` : "откроется ±600 ticks (≈ ±6%)"}
+            {vault && inPosition ? `тики ${vault.tickLower} … ${vault.tickUpper}` : "откроется ±6% от текущей цены"}
           </span>
         </div>
         <label className="bg-[#0c0d14] border border-white/5 rounded-xl p-3">
@@ -91,7 +91,7 @@ export const RaydiumClmmSection: React.FC<Props> = (props) => {
         <div className="bg-white/5 border border-white/5 rounded-xl p-4 space-y-3">
           <div className="flex items-center space-x-2 text-xs font-bold text-white">
             <ArrowRightLeft className="w-4 h-4 text-sky-400" />
-            <span>1. Обмен средств vault</span>
+            <span>1. Обмен средств хранилища</span>
           </div>
           <div className="flex space-x-2 text-[11px]">
             {[true, false].map((dir) => (
@@ -139,12 +139,12 @@ export const RaydiumClmmSection: React.FC<Props> = (props) => {
           </div>
           <p className="text-[11px] text-slate-400">
             {vault && inPosition
-              ? `В позиции ${vault.positionA.toFixed(2)} USDe и ${vault.positionB.toFixed(2)} USDC. Депозиты и вывод на паузе.`
+              ? `В позиции ${vault.positionA.toFixed(2)} USDe и ${vault.positionB.toFixed(2)} USDC. Вклады и вывод на паузе.`
               : "Нужны оба токена, поэтому сначала обменяйте половину. Средства встанут вокруг текущей цены."}
           </p>
           {inPosition ? (
             <button
-              onClick={() => act("Позиция закрыта, vault открыт для вывода", () => props.onClose(slip))}
+              onClick={() => act("Позиция закрыта, вывод открыт", () => props.onClose(slip))}
               disabled={blocked}
               className={`${button} bg-rose-500 hover:bg-rose-400 text-white`}
             >
@@ -167,7 +167,7 @@ export const RaydiumClmmSection: React.FC<Props> = (props) => {
             <span>3. Сделка обычного трейдера</span>
           </div>
           <p className="text-[11px] text-slate-400">
-            Ваш кошелёк продаёт USDe и тут же покупает обратно. Пул берёт 0,25% с каждой сделки, часть достаётся vault.
+            Ваш кошелёк продаёт USDe и тут же покупает обратно. Пул берёт 0,25% с каждой сделки, часть достаётся хранилищу.
           </p>
           <input
             type="number"
@@ -191,10 +191,10 @@ export const RaydiumClmmSection: React.FC<Props> = (props) => {
             <span>4. Комиссии</span>
           </div>
           <p className="text-[11px] text-slate-400">
-            Собранное попадает в vault, а число share-токенов не меняется, поэтому каждая доля дорожает.
+            Собранное попадает в хранилище, а число долей не меняется, поэтому каждая доля дорожает.
           </p>
           <button
-            onClick={() => act("Комиссии собраны в vault", props.onCollect)}
+            onClick={() => act("Комиссии собраны в хранилище", props.onCollect)}
             disabled={blocked || !inPosition}
             className={`${button} bg-emerald-400 hover:bg-emerald-300 text-black`}
           >

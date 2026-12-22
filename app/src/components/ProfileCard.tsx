@@ -63,42 +63,42 @@ export const ProfileCard: React.FC<ProfileCardProps> = ({
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center space-x-2">
             <User className="w-5 h-5 text-[#9945FF]" />
-            <h3 className="font-bold text-lg text-white">Week 6: On-Chain PDA Profile</h3>
+            <h3 className="font-bold text-lg text-white">Профиль в блокчейне</h3>
           </div>
           <span className="text-xs px-2.5 py-1 rounded-md bg-yellow-500/10 text-yellow-400 border border-yellow-500/20">
-            Unregistered
+            Не создан
           </span>
         </div>
 
         <p className="text-sm text-slate-400 mb-5">
-          Your wallet does not have a decentralized profile yet. Create an account PDA derived from seeds: <code className="bg-black/40 px-1.5 py-0.5 rounded text-[#14F195] text-xs">["user-profile", wallet_pubkey]</code>.
+          У вашего кошелька ещё нет профиля. Он создаётся по адресу, вычисленному из <code className="bg-black/40 px-1.5 py-0.5 rounded text-[#14F195] text-xs">["user-profile", адрес кошелька]</code>.
         </p>
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
             <label className="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1">
-              Username (Max 32 chars)
+              Имя (до 16 русских букв)
             </label>
             <input
               type="text"
               required
-              maxLength={32}
+              maxLength={16}
               value={username}
               onChange={(e) => setUsername(e.target.value)}
-              placeholder="e.g. Satoshi_Dev"
+              placeholder="Например, Алекс"
               className="w-full bg-[#0c0d14] border border-white/10 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-[#9945FF] transition-all"
             />
           </div>
           <div>
             <label className="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1">
-              Bio / Tagline (Max 128 chars)
+              О себе (до 64 русских букв)
             </label>
             <input
               type="text"
-              maxLength={128}
+              maxLength={64}
               value={bio}
               onChange={(e) => setBio(e.target.value)}
-              placeholder="e.g. Building on Solana Devnet"
+              placeholder="Например, изучаю Solana"
               className="w-full bg-[#0c0d14] border border-white/10 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-[#9945FF] transition-all"
             />
           </div>
@@ -112,7 +112,7 @@ export const ProfileCard: React.FC<ProfileCardProps> = ({
             ) : (
               <PlusCircle className="w-4 h-4" />
             )}
-            <span>Initialize On-Chain Profile</span>
+            <span>Создать профиль</span>
           </button>
         </form>
       </div>
@@ -137,16 +137,16 @@ export const ProfileCard: React.FC<ProfileCardProps> = ({
             <div className="flex items-center space-x-2">
               <h3 className="font-extrabold text-xl text-white">{profile.username}</h3>
               <span className="text-xs px-2 py-0.5 rounded-full bg-[#14F195]/10 text-[#14F195] border border-[#14F195]/20 font-bold">
-                Level {profile.level}
+                Уровень {profile.level}
               </span>
             </div>
-            <p className="text-xs text-slate-400 truncate max-w-xs">{profile.bio || "Solana Adventurer"}</p>
+            <p className="text-xs text-slate-400 truncate max-w-xs">{profile.bio || "Участник SolQuest"}</p>
           </div>
         </div>
         <button
           onClick={onRefresh}
           className="p-2 rounded-lg bg-white/5 hover:bg-white/10 text-slate-400 hover:text-white transition-all"
-          title="Refresh Profile"
+          title="Обновить профиль"
         >
           <RefreshCw className="w-4 h-4" />
         </button>
@@ -157,10 +157,10 @@ export const ProfileCard: React.FC<ProfileCardProps> = ({
         <div className="flex justify-between items-center text-xs mb-1.5 font-medium">
           <span className="text-slate-400 flex items-center space-x-1">
             <Award className="w-3.5 h-3.5 text-[#14F195]" />
-            <span>XP Progress</span>
+            <span>Опыт</span>
           </span>
           <span className="font-mono text-[#14F195]">
-            {profile.xp} / {nextLevelXp} XP
+            {profile.xp} / {nextLevelXp}
           </span>
         </div>
         <div className="w-full bg-slate-800 h-2.5 rounded-full overflow-hidden">
@@ -174,11 +174,11 @@ export const ProfileCard: React.FC<ProfileCardProps> = ({
       {/* Stats Grid */}
       <div className="grid grid-cols-2 gap-3 text-xs mb-4">
         <div className="bg-white/5 p-3 rounded-xl border border-white/5">
-          <span className="text-slate-400 block mb-1">Activity Counter</span>
+          <span className="text-slate-400 block mb-1">Счётчик действий</span>
           <span className="text-lg font-bold text-white font-mono">{profile.counter}</span>
         </div>
         <div className="bg-white/5 p-3 rounded-xl border border-white/5">
-          <span className="text-slate-400 block mb-1">Tokens Claimed</span>
+          <span className="text-slate-400 block mb-1">Получено токенов</span>
           <span className="text-lg font-bold text-[#14F195] font-mono">
             {(profile.tokensClaimed / 1e6).toFixed(2)} QUEST
           </span>
@@ -189,7 +189,7 @@ export const ProfileCard: React.FC<ProfileCardProps> = ({
         <div className="flex items-center justify-between text-[11px] pt-3 border-t border-white/10 text-slate-400">
           <span className="flex items-center space-x-1">
             <Shield className="w-3 h-3 text-[#9945FF]" />
-            <span>PDA Bump: <code className="text-white font-bold">{profile.bump}</code></span>
+            <span>Bump адреса: <code className="text-white font-bold">{profile.bump}</code></span>
           </span>
           <a
             href={`https://explorer.solana.com/address/${pdaAddress}?cluster=devnet`}
@@ -197,7 +197,7 @@ export const ProfileCard: React.FC<ProfileCardProps> = ({
             rel="noreferrer"
             className="flex items-center space-x-1 text-[#14F195] hover:underline"
           >
-            <span>View PDA on Explorer</span>
+            <span>Открыть в Explorer</span>
             <ExternalLink className="w-3 h-3" />
           </a>
         </div>

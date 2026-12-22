@@ -8,10 +8,12 @@ skip-lint = false
 [programs.localnet]
 solquest = "9KTUfdFjZNnaXnQ6et2foytC3xtE2fD5E12dKuDhTVyC"
 liquidity_vault = "HXHxt3fvUxSSwFiL9V13fjv6wsVgHJnS9zyq4tJumSha"
+safe_deal = "UhqE1bnZBUTwxo3UaF6dRgBLqRbjK5ot7XRNyF11Ws1"
 
 [programs.devnet]
 solquest = "9KTUfdFjZNnaXnQ6et2foytC3xtE2fD5E12dKuDhTVyC"
 liquidity_vault = "HXHxt3fvUxSSwFiL9V13fjv6wsVgHJnS9zyq4tJumSha"
+safe_deal = "UhqE1bnZBUTwxo3UaF6dRgBLqRbjK5ot7XRNyF11Ws1"
 
 [provider]
 cluster = "localnet"

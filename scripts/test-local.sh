@@ -14,7 +14,8 @@ solana-test-validator --quiet --reset --ledger "$LEDGER" --url https://api.devne
   --clone-upgradeable-program DRayAUgENGQBKVaX8owNhgzkEDyoHTGVEGHVJT1E9pfH \
   --clone CD4aJtX11cqTCAc83nxSPkkh5JW2yjD6uwHeovjqQ1qu \
   --upgradeable-program HXHxt3fvUxSSwFiL9V13fjv6wsVgHJnS9zyq4tJumSha "$SO_DIR/liquidity_vault.so" none \
-  --upgradeable-program 9KTUfdFjZNnaXnQ6et2foytC3xtE2fD5E12dKuDhTVyC "$SO_DIR/solquest.so" none &
+  --upgradeable-program 9KTUfdFjZNnaXnQ6et2foytC3xtE2fD5E12dKuDhTVyC "$SO_DIR/solquest.so" none \
+  --upgradeable-program UhqE1bnZBUTwxo3UaF6dRgBLqRbjK5ot7XRNyF11Ws1 "$SO_DIR/safe_deal.so" none &
 VALIDATOR=$!
 for _ in $(seq 60); do
   solana -u "$RPC_URL" slot 2>/dev/null | grep -qE '^[1-9]' && break

@@ -4,7 +4,7 @@ import "./index.css";
 import React, { useMemo } from "react";
 import ReactDOM from "react-dom/client";
 import { ConnectionProvider, WalletProvider } from "@solana/wallet-adapter-react";
-import { WalletModalProvider } from "@solana/wallet-adapter-react-ui";
+import { WalletListProvider } from "./components/WalletButton";
 import { UnsafeBurnerWalletAdapter } from "@solana/wallet-adapter-unsafe-burner";
 import App from "./App";
 import config from "./config.json";
@@ -16,9 +16,9 @@ const Root: React.FC = () => {
   return (
     <ConnectionProvider endpoint={config.rpcUrl} config={{ commitment: "confirmed" }}>
       <WalletProvider wallets={wallets} autoConnect>
-        <WalletModalProvider>
+        <WalletListProvider>
           <App />
-        </WalletModalProvider>
+        </WalletListProvider>
       </WalletProvider>
     </ConnectionProvider>
   );

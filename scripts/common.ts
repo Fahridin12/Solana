@@ -28,6 +28,7 @@ import * as fs from "fs";
 import * as os from "os";
 import * as path from "path";
 import raydiumIdl from "../app/src/idl/raydium_clmm.json";
+import safeDealIdl from "../app/src/idl/safe_deal.json";
 import solquestIdl from "../app/src/idl/solquest.json";
 import vaultIdl from "../app/src/idl/liquidity_vault.json";
 import {
@@ -62,6 +63,7 @@ export function programs(payer: Keypair) {
   return {
     vault: new anchor.Program<any>(vaultIdl as any, provider),
     raydium: new anchor.Program<any>(raydiumIdl as any, provider),
+    safeDeal: new anchor.Program<any>(safeDealIdl as any, provider),
     solquest: new anchor.Program<any>(solquestIdl as any, provider),
   };
 }

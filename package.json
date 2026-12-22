@@ -11,6 +11,7 @@
     "setup": "tsx scripts/setup.ts",
     "fund": "tsx scripts/fund-wallet.ts",
     "demo": "tsx scripts/demo.ts",
+    "demo:deal": "tsx scripts/demo-deal.ts",
     "dev": "npm --workspace app run dev",
     "build": "npm --workspace app run build",
     "typecheck": "tsc --noEmit -p tsconfig.json"

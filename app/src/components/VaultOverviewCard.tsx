@@ -23,7 +23,7 @@ export const VaultOverviewCard: React.FC<VaultOverviewCardProps> = ({ vault }) =
           </div>
           <div>
             <div className="flex items-center space-x-2">
-              <h2 className="font-extrabold text-xl text-white">Liquidity Vault (Недели 8–15)</h2>
+              <h2 className="font-extrabold text-xl text-white">Состояние хранилища</h2>
               <span
                 className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${
                   inPosition
@@ -31,11 +31,11 @@ export const VaultOverviewCard: React.FC<VaultOverviewCardProps> = ({ vault }) =
                     : "bg-blue-500/10 text-blue-400 border-blue-500/30"
                 }`}
               >
-                {inPosition ? "● CLMM Позиция активна" : "Депозиты открыты"}
+                {inPosition ? "● Позиция открыта" : "Вклады открыты"}
               </span>
             </div>
             <p className="text-xs text-slate-400">
-              Сквозной DeFi протокол: общий котёл токенов, share-квитанции и Raydium CLMM
+              Общие средства вкладчиков, доли и позиция в Raydium CLMM
             </p>
           </div>
         </div>
@@ -47,7 +47,7 @@ export const VaultOverviewCard: React.FC<VaultOverviewCardProps> = ({ vault }) =
           className="inline-flex items-center space-x-1.5 px-3 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs text-[#14F195] transition-all self-start sm:self-auto"
         >
           <ShieldCheck className="w-4 h-4" />
-          <span>Explorer Vault PDA</span>
+          <span>Открыть в Explorer</span>
           <ExternalLink className="w-3.5 h-3.5" />
         </a>
       </div>
@@ -57,7 +57,7 @@ export const VaultOverviewCard: React.FC<VaultOverviewCardProps> = ({ vault }) =
         {/* Metric 1: Total Value Locked */}
         <div className="bg-[#0c0d14] border border-white/5 rounded-xl p-4">
           <div className="flex items-center justify-between text-xs text-slate-400 mb-1">
-            <span>Общий баланс (TVL)</span>
+            <span>Общий баланс</span>
             <Layers className="w-4 h-4 text-[#14F195]" />
           </div>
           <div className="flex items-baseline space-x-1.5">
@@ -65,27 +65,27 @@ export const VaultOverviewCard: React.FC<VaultOverviewCardProps> = ({ vault }) =
             <span className="text-xs font-bold text-[#14F195]">USDe</span>
           </div>
           <span className="text-[10px] text-slate-500 mt-1 block">
-            {vault ? `${(vault.reserveA + vault.positionA).toFixed(2)} USDe + ${(vault.reserveB + vault.positionB).toFixed(2)} USDC` : "Всего токенов в общем «котле»"}
+            {vault ? `${(vault.reserveA + vault.positionA).toFixed(2)} USDe + ${(vault.reserveB + vault.positionB).toFixed(2)} USDC` : "Все средства вкладчиков"}
           </span>
         </div>
 
         {/* Metric 2: Total Share-Tokens */}
         <div className="bg-[#0c0d14] border border-white/5 rounded-xl p-4">
           <div className="flex items-center justify-between text-xs text-slate-400 mb-1">
-            <span>Выпущено Share-токенов</span>
+            <span>Выпущено долей</span>
             <Activity className="w-4 h-4 text-[#9945FF]" />
           </div>
           <div className="flex items-baseline space-x-1.5">
             <span className="text-2xl font-black text-white font-mono">{totalShares.toFixed(2)}</span>
             <span className="text-xs font-bold text-[#9945FF]">долей</span>
           </div>
-          <span className="text-[10px] text-slate-500 mt-1 block">Квитанции долей пользователей</span>
+          <span className="text-[10px] text-slate-500 mt-1 block">Доли всех вкладчиков</span>
         </div>
 
         {/* Metric 3: Current Share Price */}
         <div className="bg-[#0c0d14] border border-white/5 rounded-xl p-4">
           <div className="flex items-center justify-between text-xs text-slate-400 mb-1">
-            <span>Стоимость 1 Share</span>
+            <span>Стоимость одной доли</span>
             <TrendingUp className="w-4 h-4 text-emerald-400" />
           </div>
           <div className="flex items-baseline space-x-1.5">

@@ -1,5 +1,5 @@
 import React from "react";
-import { WalletMultiButton } from "@solana/wallet-adapter-react-ui";
+import { WalletButton } from "./WalletButton";
 
 export const Navbar: React.FC<{ network: string; balance: number | null }> = ({
   network,
@@ -21,20 +21,20 @@ export const Navbar: React.FC<{ network: string; balance: number | null }> = ({
                 {network}
               </span>
             </div>
-            <p className="text-xs text-slate-400">Solana + Raydium CLMM</p>
+            <p className="text-xs text-slate-400">Хранилище и безопасные покупки на Solana</p>
           </div>
         </div>
 
         <div className="flex items-center space-x-4">
           {balance !== null && (
             <div className="hidden sm:flex flex-col items-end px-3 py-1.5 rounded-lg bg-white/5 border border-white/10 text-xs">
-              <span className="text-slate-400 text-[10px]">Devnet Balance</span>
+              <span className="text-slate-400 text-[10px]">Баланс в devnet</span>
               <span className="font-mono font-bold text-[#14F195]">
                 {balance.toFixed(4)} SOL
               </span>
             </div>
           )}
-          <WalletMultiButton className="!bg-gradient-to-r !from-[#9945FF] !to-[#7928CA] !hover:opacity-90 !rounded-xl !font-bold !text-sm !h-11 !px-5 !shadow-lg !shadow-[#9945FF]/25 !transition-all" />
+          <WalletButton />
         </div>
       </div>
     </header>

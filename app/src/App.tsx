@@ -7,35 +7,40 @@ import { RaydiumClmmSection } from "./components/RaydiumClmmSection";
 import { ProfileCard } from "./components/ProfileCard";
 import { CounterSection } from "./components/CounterSection";
 import { TokenSection } from "./components/TokenSection";
+import { SafeDealSection } from "./components/SafeDealSection";
 import { PdaExplorer } from "./components/PdaExplorer";
 
 import { useLiquidityVault } from "./hooks/useLiquidityVault";
+import { useSafeDeal } from "./hooks/useSafeDeal";
 import { useSolQuest } from "./hooks/useSolQuest";
 
 import {
-  CheckCircle2,
   Landmark,
   ShieldCheck,
   Cpu,
   Sparkles,
-  Layers,
-  ArrowRight,
 } from "lucide-react";
+
+/** Address from a link like /?order=... */
+const LINKED_ORDER = new URLSearchParams(window.location.search).get("order");
 
 export const App: React.FC = () => {
   const { connected, publicKey } = useWallet();
 
-  const [activeModule, setActiveModule] = useState<"vault" | "quests">("vault");
+  const [activeModule, setActiveModule] = useState<"vault" | "deal" | "quests">(LINKED_ORDER ? "deal" : "vault");
 
-  // Liquidity Vault Hook (Weeks 8-15)
+  // Liquidity Vault Hook
   const vaultHook = useLiquidityVault();
 
-  // SolQuest Hook (Weeks 3-8)
+  // SolQuest Hook
   const questHook = useSolQuest();
 
-  const error = vaultHook.error ?? questHook.error;
+  const deal = useSafeDeal(activeModule === "deal", LINKED_ORDER, vaultHook.refetch);
+
+  const error = vaultHook.error ?? deal.error ?? questHook.error;
   const clearError = () => {
     vaultHook.clearError();
+    deal.clearError();
     questHook.clearError();
   };
   const tokens = connected
@@ -66,7 +71,18 @@ export const App: React.FC = () => {
               }`}
             >
               <Landmark className="w-4 h-4" />
-              <span>Сквозной проект: Liquidity Vault (Недели 8–15)</span>
+              <span>Хранилище</span>
+            </button>
+            <button
+              onClick={() => setActiveModule("deal")}
+              className={`flex-1 sm:flex-initial px-5 py-2.5 rounded-xl text-xs font-black transition-all flex items-center justify-center space-x-2 ${
+                activeModule === "deal"
+                  ? "bg-gradient-to-r from-sky-400 to-[#14F195] text-black shadow-lg shadow-sky-400/20"
+                  : "text-slate-400 hover:text-white"
+              }`}
+            >
+              <ShieldCheck className="w-4 h-4" />
+              <span>Безопасная покупка</span>
             </button>
             <button
               onClick={() => setActiveModule("quests")}
@@ -77,7 +93,7 @@ export const App: React.FC = () => {
               }`}
             >
               <Sparkles className="w-4 h-4" />
-              <span>SolQuest Rep & Quests (Недели 3–8)</span>
+              <span>SolQuest</span>
             </button>
           </div>
 
@@ -87,7 +103,7 @@ export const App: React.FC = () => {
         </div>
 
         {/* ======================================================== */}
-        {/* MODULE 1: LIQUIDITY VAULT (WEEKS 8-15)                   */}
+        {/* MODULE 1: LIQUIDITY VAULT */}
         {/* ======================================================== */}
         {activeModule === "vault" && (
           <div className="space-y-8">
@@ -99,37 +115,14 @@ export const App: React.FC = () => {
               <div className="relative z-10 max-w-3xl">
                 <div className="inline-flex items-center space-x-2 px-3 py-1 rounded-full bg-white/5 border border-white/10 text-xs text-[#14F195] font-semibold mb-4">
                   <ShieldCheck className="w-3.5 h-3.5" />
-                  <span>Методические указания для студентов · Сквозной проект</span>
+                  <span>Средства хранит программа, а не человек</span>
                 </div>
                 <h1 className="text-3xl sm:text-5xl font-black tracking-tight text-white leading-tight">
-                  Liquidity Vault · Недели 8–15
+                  Хранилище ликвидности
                 </h1>
                 <p className="mt-4 text-base sm:text-lg text-slate-300">
-                  Учебный аналог ведущих DeFi протоколов (Kamino, Meteora, Yearn): общий котёл токенов, выпуск share-квитанций, вызов Token Program через CPI и размещение ликвидности в пулах Raydium CLMM.
+                  Внесите токены в общее хранилище и получите доли. Программа размещает средства в пуле Raydium CLMM, а собранные комиссии увеличивают стоимость каждой доли.
                 </p>
-              </div>
-
-              {/* Weeks 8-15 Roadmap Pills */}
-              <div className="mt-8 pt-6 border-t border-white/10 grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2.5">
-                {[
-                  { w: "Неделя 8", t: "Каркас Vault" },
-                  { w: "Неделя 9", t: "Депозит & Доли" },
-                  { w: "Неделя 10", t: "CPI & Вывод" },
-                  { w: "Неделя 11", t: "Raydium CLMM" },
-                  { w: "Неделя 12", t: "Swap токенов" },
-                  { w: "Неделя 13", t: "CLMM Позиция" },
-                  { w: "Неделя 14", t: "Capstone MVP" },
-                  { w: "Неделя 15", t: "Demo Day" },
-                ].map((item, idx) => (
-                  <div
-                    key={idx}
-                    className="bg-black/40 border border-white/5 rounded-xl p-2 flex flex-col items-center text-center"
-                  >
-                    <CheckCircle2 className="w-3.5 h-3.5 text-[#14F195] mb-1" />
-                    <span className="text-[9px] font-bold text-slate-400 uppercase">{item.w}</span>
-                    <span className="text-[11px] font-semibold text-white leading-tight">{item.t}</span>
-                  </div>
-                ))}
               </div>
             </div>
 
@@ -142,17 +135,17 @@ export const App: React.FC = () => {
                 </div>
                 <h3 className="text-xl font-bold text-white mb-2">Подключите кошелёк Solana</h3>
                 <p className="text-sm text-slate-400 max-w-md mx-auto mb-6">
-                  Подключите Phantom или Solflare в режиме Devnet, чтобы взаимодействовать с Vault, вносить токены и получать share-квитанции.
+                  Подойдёт Phantom или другой кошелёк Solana в режиме devnet.
                 </p>
               </div>
             ) : (
               <>
-                {/* Vault Overview Card (Week 8 & 9) */}
+                {/* Vault Overview Card */}
                 <VaultOverviewCard vault={vaultHook.vaultData} />
 
                 {/* Main 2-Column Section */}
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                  {/* User Vault Card (Weeks 8, 9, 10) */}
+                  {/* User Vault Card */}
                   <UserVaultCard
                     userCard={vaultHook.userCard}
                     vault={vaultHook.vaultData}
@@ -163,7 +156,7 @@ export const App: React.FC = () => {
                     onWithdraw={vaultHook.withdrawShares}
                   />
 
-                  {/* Raydium CLMM Admin Section (Weeks 11, 12, 13) */}
+                  {/* Raydium CLMM Admin Section */}
                   <RaydiumClmmSection
                     vault={vaultHook.vaultData}
                     isAdmin={vaultHook.isAdmin}
@@ -180,15 +173,39 @@ export const App: React.FC = () => {
           </div>
         )}
 
+        {activeModule === "deal" && (
+          <div className="space-y-8">
+            <div className="rounded-3xl border border-white/10 bg-gradient-to-b from-[#132430] to-[#0f1019] p-8 shadow-2xl sm:p-10">
+              <h1 className="text-3xl font-black text-white sm:text-5xl">Безопасная покупка</h1>
+              <p className="mt-4 max-w-3xl text-base text-slate-300 sm:text-lg">
+                Покупайте у незнакомых продавцов без риска потерять предоплату. Деньги хранит программа и отдаёт их продавцу, только когда товар получен.
+              </p>
+            </div>
+            {connected && publicKey ? (
+              <SafeDealSection
+                deal={deal}
+                me={publicKey.toBase58()}
+                usdcBalance={vaultHook.tokenBBalance}
+                shareBalance={vaultHook.shareBalance}
+                sharePrice={vaultHook.vaultData?.sharePrice ?? 1}
+              />
+            ) : (
+              <p className="rounded-2xl border border-dashed border-white/20 p-12 text-center text-slate-300">
+                Подключите кошелёк, чтобы создать заказ или оплатить его по ссылке.
+              </p>
+            )}
+          </div>
+        )}
+
         {/* ======================================================== */}
-        {/* MODULE 2: SOLQUEST ECOSYSTEM (WEEKS 3-8)                 */}
+        {/* MODULE 2: SOLQUEST */}
         {/* ======================================================== */}
         {activeModule === "quests" && (
           <div className="space-y-8">
             <div className="rounded-3xl bg-gradient-to-b from-[#181528] to-[#0f1019] border border-white/10 p-8 sm:p-10 shadow-2xl">
-              <h2 className="text-3xl font-black text-white">SolQuest: Rep & Token Hub</h2>
+              <h2 className="text-3xl font-black text-white">SolQuest: опыт и награды</h2>
               <p className="text-slate-300 mt-2 text-sm">
-                Модуль недель 3–7: счётчик активности (Week 5), децентрализованный профиль на PDA (Week 6) и выпуск наградных токенов через CPI (Week 7).
+                Профиль в блокчейне, счётчик активности и наградные токены QUEST за действия.
               </p>
             </div>
 
@@ -231,9 +248,9 @@ export const App: React.FC = () => {
       {/* Footer */}
       <footer className="border-t border-white/10 bg-[#0c0d14] py-6 text-center text-xs text-slate-400">
         <div className="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-2">
-          <span>Solana Liquidity Vault · Сквозной проект (Недели 8–15)</span>
+          <span>Учебный проект · Solana devnet, токены тестовые</span>
           <span className="font-mono text-slate-400">
-            Vault Program: <code className="text-[#14F195]">{vaultHook.programId}</code>
+            Программа хранилища: <code className="text-[#14F195]">{vaultHook.programId}</code>
           </span>
         </div>
       </footer>

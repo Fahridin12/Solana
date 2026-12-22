@@ -60,17 +60,17 @@ export const TokenSection: React.FC<TokenSectionProps> = ({
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center space-x-2">
             <Coins className="w-5 h-5 text-[#9945FF]" />
-            <h3 className="font-bold text-lg text-white">Week 7: SPL Reward Tokens</h3>
+            <h3 className="font-bold text-lg text-white">Наградные токены</h3>
           </div>
           <span className="text-xs px-2.5 py-1 rounded-md bg-[#9945FF]/10 text-[#9945FF] border border-[#9945FF]/20 font-bold uppercase tracking-wider">
-            $QUEST
+            QUEST
           </span>
         </div>
 
         {/* Balance & Claimable Cards */}
         <div className="grid grid-cols-2 gap-3 mb-5">
           <div className="bg-white/5 border border-white/5 rounded-xl p-4">
-            <span className="text-xs text-slate-400 block mb-1">Your Token Balance</span>
+            <span className="text-xs text-slate-400 block mb-1">Ваш баланс</span>
             <div className="flex items-baseline space-x-1.5">
               <span className="text-2xl font-black text-white font-mono">{tokenBalance.toFixed(2)}</span>
               <span className="text-xs font-bold text-[#14F195]">QUEST</span>
@@ -78,7 +78,7 @@ export const TokenSection: React.FC<TokenSectionProps> = ({
           </div>
 
           <div className="bg-white/5 border border-white/5 rounded-xl p-4">
-            <span className="text-xs text-slate-400 block mb-1">Claimable Rewards</span>
+            <span className="text-xs text-slate-400 block mb-1">Можно получить</span>
             <div className="flex items-baseline space-x-1.5">
               <span className="text-2xl font-black text-[#9945FF] font-mono">{claimableAmount.toFixed(2)}</span>
               <span className="text-xs font-bold text-slate-400">QUEST</span>
@@ -99,22 +99,22 @@ export const TokenSection: React.FC<TokenSectionProps> = ({
           )}
           <span>
             {claimLoading
-              ? "Minting via CPI..."
+              ? "Выпускаем токены…"
               : claimableAmount > 0
-              ? `Claim ${claimableAmount.toFixed(2)} QUEST Rewards`
-              : "No Unclaimed Rewards"}
+              ? `Получить ${claimableAmount.toFixed(2)} QUEST`
+              : "Наград пока нет"}
           </span>
         </button>
 
         {/* Transfer Form */}
         <form onSubmit={handleTransfer} className="space-y-3 pt-4 border-t border-white/10">
           <span className="block text-xs font-bold uppercase tracking-wider text-slate-300">
-            Transfer SPL Tokens
+            Перевести токены
           </span>
           <input
             type="text"
             required
-            placeholder="Recipient Solana Address..."
+            placeholder="Адрес получателя"
             value={recipient}
             onChange={(e) => setRecipient(e.target.value)}
             className="w-full bg-[#0c0d14] border border-white/10 rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none focus:border-[#9945FF]"
@@ -126,7 +126,7 @@ export const TokenSection: React.FC<TokenSectionProps> = ({
               min="0.000001"
               max={tokenBalance}
               required
-              placeholder="Amount"
+              placeholder="Сумма"
               value={transferAmount}
               onChange={(e) => setTransferAmount(e.target.value)}
               className="w-1/2 bg-[#0c0d14] border border-white/10 rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none focus:border-[#9945FF]"
@@ -141,7 +141,7 @@ export const TokenSection: React.FC<TokenSectionProps> = ({
               ) : (
                 <Send className="w-3.5 h-3.5" />
               )}
-              <span>Send Tokens</span>
+              <span>Отправить</span>
             </button>
           </div>
         </form>
@@ -151,7 +151,7 @@ export const TokenSection: React.FC<TokenSectionProps> = ({
         <div className="mt-4 p-3 bg-black/40 border border-white/10 rounded-xl flex items-center justify-between text-xs">
           <span className="flex items-center space-x-1.5 text-emerald-400">
             <CheckCircle2 className="w-4 h-4" />
-            <span>Success:</span>
+            <span>Готово:</span>
           </span>
           <a
             href={`https://explorer.solana.com/tx/${lastTx}?cluster=devnet`}

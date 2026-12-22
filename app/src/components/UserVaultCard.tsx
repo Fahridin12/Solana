@@ -98,10 +98,10 @@ export const UserVaultCard: React.FC<UserVaultCardProps> = ({
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center space-x-2">
             <CreditCard className="w-5 h-5 text-[#14F195]" />
-            <h3 className="font-bold text-lg text-white">Карточка пользователя (Недели 8–10)</h3>
+            <h3 className="font-bold text-lg text-white">Мой вклад</h3>
           </div>
           <span className="text-xs px-2.5 py-1 rounded-md bg-[#14F195]/10 text-[#14F195] border border-[#14F195]/20 font-bold">
-            PDA: ["user-card", vault, user]
+            Личная карточка
           </span>
         </div>
 
@@ -109,9 +109,9 @@ export const UserVaultCard: React.FC<UserVaultCardProps> = ({
         {!userCard ? (
           <div className="bg-[#0c0d14] border border-dashed border-white/20 rounded-xl p-5 text-center mb-6">
             <Sparkles className="w-8 h-8 text-[#9945FF] mx-auto mb-2" />
-            <h4 className="font-bold text-sm text-white mb-1">Неделя 8: Карточка ещё не создана</h4>
+            <h4 className="font-bold text-sm text-white mb-1">Карточка ещё не создана</h4>
             <p className="text-xs text-slate-400 mb-4">
-              Чтобы внести депозит и получить share-токены, создайте свою личную on-chain карточку. Её адрес детерминированно вычисляется из вашего кошелька.
+              Чтобы внести средства и получить доли, создайте личную карточку в блокчейне. Её адрес детерминированно вычисляется из вашего кошелька.
             </p>
             <button
               onClick={handleOpenCard}
@@ -119,24 +119,24 @@ export const UserVaultCard: React.FC<UserVaultCardProps> = ({
               className="w-full bg-gradient-to-r from-[#9945FF] to-[#14F195] text-black font-extrabold text-xs py-3 rounded-xl hover:opacity-90 transition-all flex items-center justify-center space-x-2 disabled:opacity-50"
             >
               {submitting ? <RefreshCw className="w-4 h-4 animate-spin" /> : <CreditCard className="w-4 h-4" />}
-              <span>Открыть карточку пользователя (Week 8)</span>
+              <span>Открыть карточку пользователя</span>
             </button>
           </div>
         ) : (
           <div className="grid grid-cols-2 gap-3 mb-6">
             <div className="bg-white/5 border border-white/5 rounded-xl p-3.5">
-              <span className="text-[11px] text-slate-400 block mb-0.5">Ваши Share-токены</span>
+              <span className="text-[11px] text-slate-400 block mb-0.5">Ваши доли</span>
               <div className="flex items-baseline space-x-1">
                 <span className="text-xl font-black text-white font-mono">{shareBalance.toFixed(2)}</span>
                 <span className="text-xs font-bold text-[#9945FF]">долей</span>
               </div>
               <span className="text-[10px] text-emerald-400 mt-1 block">
-                ≈ {(shareBalance * sharePrice).toFixed(2)} USDe в котле
+                ≈ {(shareBalance * sharePrice).toFixed(2)} USDe
               </span>
             </div>
 
             <div className="bg-white/5 border border-white/5 rounded-xl p-3.5">
-              <span className="text-[11px] text-slate-400 block mb-0.5">Доля в общем Vault</span>
+              <span className="text-[11px] text-slate-400 block mb-0.5">Часть всего хранилища</span>
               <div className="flex items-baseline space-x-1">
                 <span className="text-xl font-black text-[#14F195] font-mono">
                   {ownership.toFixed(2)}%
@@ -154,14 +154,14 @@ export const UserVaultCard: React.FC<UserVaultCardProps> = ({
           <div className="bg-amber-500/10 border border-amber-500/20 rounded-xl p-3 mb-5 flex items-start space-x-2 text-xs text-amber-300">
             <ShieldAlert className="w-4 h-4 text-amber-400 flex-shrink-0 mt-0.5" />
             <span>
-              <strong>Средства работают в CLMM позиции!</strong> Депозиты и выводы временно на паузе до ребалансировки/закрытия позиции администратором.
+              <strong>Средства работают в пуле Raydium.</strong> Вклады и вывод на паузе, пока администратор не закроет позицию.
             </span>
           </div>
         )}
 
         {holdsB && activeTab === "deposit" && (
           <div className="bg-sky-500/10 border border-sky-500/20 rounded-xl p-3 mb-5 text-xs text-sky-300">
-            Сейчас часть vault в USDC. Вывести средства можно, а новые вклады откроются, когда администратор обменяет USDC обратно на USDe.
+            Сейчас часть хранилища в USDC. Вывести средства можно, а новые вклады откроются, когда администратор обменяет USDC обратно на USDe.
           </div>
         )}
 
@@ -176,7 +176,7 @@ export const UserVaultCard: React.FC<UserVaultCardProps> = ({
             }`}
           >
             <ArrowDownCircle className="w-4 h-4" />
-            <span>Неделя 9: Внести (Deposit)</span>
+            <span>Внести</span>
           </button>
           <button
             onClick={() => setActiveTab("withdraw")}
@@ -187,7 +187,7 @@ export const UserVaultCard: React.FC<UserVaultCardProps> = ({
             }`}
           >
             <ArrowUpCircle className="w-4 h-4" />
-            <span>Неделя 10: Вывести (Withdraw)</span>
+            <span>Вывести</span>
           </button>
         </div>
 
@@ -196,7 +196,7 @@ export const UserVaultCard: React.FC<UserVaultCardProps> = ({
           <form onSubmit={handleDeposit} className="space-y-3">
             <div>
               <div className="flex justify-between text-xs text-slate-400 mb-1">
-                <span>Сумма депозита (USDe)</span>
+                <span>Сумма вклада, USDe</span>
                 <span>Баланс: {tokenABalance.toFixed(2)} USDe</span>
               </div>
               <div className="relative">
@@ -216,7 +216,7 @@ export const UserVaultCard: React.FC<UserVaultCardProps> = ({
                   onClick={() => setDepositAmount(tokenABalance.toString())}
                   className="absolute right-2.5 top-2.5 text-[10px] font-bold px-2 py-0.5 rounded bg-white/10 hover:bg-white/20 text-slate-300"
                 >
-                  MAX
+                  Всё
                 </button>
               </div>
             </div>
@@ -224,13 +224,13 @@ export const UserVaultCard: React.FC<UserVaultCardProps> = ({
             {numDeposit > 0 && (
               <div className="bg-black/30 border border-white/5 rounded-xl p-2.5 text-xs text-slate-300">
                 <div className="flex justify-between">
-                  <span className="text-slate-400">Получите квитанций:</span>
+                  <span className="text-slate-400">Получите:</span>
                   <span className="font-mono font-bold text-[#14F195]">
                     ≈ {previewShares.toFixed(2)} долей
                   </span>
                 </div>
                 <div className="text-[10px] text-slate-500 mt-1">
-                  Формула: {vault && vault.totalShares > 0 ? "вклад ÷ всё в vault × все share" : "1 токен = 1 share (первый вкладчик)"}
+                  Формула: {vault && vault.totalShares > 0 ? "вклад ÷ всё в хранилище × все доли" : "первый вклад: 1 USDe = 1 доля"}
                 </div>
               </div>
             )}
@@ -245,7 +245,7 @@ export const UserVaultCard: React.FC<UserVaultCardProps> = ({
               ) : (
                 <ArrowDownCircle className="w-4 h-4" />
               )}
-              <span>Внести токены в Vault (Неделя 9)</span>
+              <span>Внести токены</span>
             </button>
           </form>
         ) : (
@@ -253,7 +253,7 @@ export const UserVaultCard: React.FC<UserVaultCardProps> = ({
           <form onSubmit={handleWithdraw} className="space-y-3">
             <div>
               <div className="flex justify-between text-xs text-slate-400 mb-1">
-                <span>Сколько share-токенов вернуть</span>
+                <span>Сколько долей вернуть</span>
                 <span>Доступно: {shareBalance.toFixed(2)} долей</span>
               </div>
               <div className="relative">
@@ -274,7 +274,7 @@ export const UserVaultCard: React.FC<UserVaultCardProps> = ({
                   onClick={() => setWithdrawShares(shareBalance.toString())}
                   className="absolute right-2.5 top-2.5 text-[10px] font-bold px-2 py-0.5 rounded bg-white/10 hover:bg-white/20 text-slate-300"
                 >
-                  MAX
+                  Всё
                 </button>
               </div>
             </div>
@@ -288,7 +288,7 @@ export const UserVaultCard: React.FC<UserVaultCardProps> = ({
                   </span>
                 </div>
                 <div className="text-[10px] text-slate-500 mt-1">
-                  Механика: сжигание share-токенов через CPI + перевод токенов хранилища
+                  Доли сжигаются, программа переводит токены из хранилища
                 </div>
               </div>
             )}
@@ -303,7 +303,7 @@ export const UserVaultCard: React.FC<UserVaultCardProps> = ({
               ) : (
                 <ArrowUpCircle className="w-4 h-4" />
               )}
-              <span>Сжечь доли и забрать токены (Неделя 10)</span>
+              <span>Сжечь доли и забрать токены</span>
             </button>
           </form>
         )}
